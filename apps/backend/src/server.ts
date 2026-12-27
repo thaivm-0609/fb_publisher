@@ -1,0 +1,67 @@
+import fs from "node:fs";
+import "dotenv/config";
+import { loadConfig } from "./config/env.js";
+import { buildApp } from "./app.js";
+import { createDb } from "./database/client.js";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { resolveMigrationsFolder } from "./database/migrations-path.js";
+import { createSecretStore } from "./security/secret-store.js";
+import { LiveGoogleSheetsApi } from "./services/google-sheets/client.js";
+import { createGoogleOAuthService } from "./services/google-sheets/oauth.js";
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  fs.mkdirSync(config.DATA_DIR, { recursive: true });
+  fs.mkdirSync(config.logsDir, { recursive: true });
+
+  const { sqlite, db } = createDb(config.databasePath);
+  migrate(db, { migrationsFolder: resolveMigrationsFolder() });
+
+  const secretStore = await createSecretStore(config);
+  const googleOAuth = createGoogleOAuthService(config, db, secretStore);
+  const googleSheetsApi = new LiveGoogleSheetsApi(() => googleOAuth.getAccessToken());
+
+  const startedAt = Date.now();
+  const app = await buildApp({
+    config,
+    sqlite,
+    db,
+    startedAt,
+    secretStore,
+    googleOAuth,
+    googleSheetsApi,
+  });
+
+  try {
+    await app.listen({ host: config.HOST, port: config.PORT });
+    app.log.info(
+      { host: config.HOST, port: config.PORT, dataDir: config.DATA_DIR },
+      "Backend listening",
+    );
+  } catch (err) {
+    const error = err as NodeJS.ErrnoException;
+    if (error.code === "EADDRINUSE") {
+      app.log.error(
+        { port: config.PORT },
+        `Port ${config.PORT} is already in use. Set PORT to another value or stop the other process.`,
+      );
+      process.exit(1);
+    }
+    throw err;
+  }
+
+  const shutdown = async (signal: string) => {
+    app.log.info({ signal }, "Shutting down");
+    await app.close();
+    sqlite.close();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});

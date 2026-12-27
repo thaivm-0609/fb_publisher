@@ -1,0 +1,51 @@
+export const DEFAULT_API_HOST = "127.0.0.1" as const;
+export const DEFAULT_API_PORT = 3789 as const;
+export const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh" as const;
+export const DEFAULT_SHEET_TAB_NAME = "Content Calendar" as const;
+
+export const GOOGLE_SHEETS_SCOPE =
+  "https://www.googleapis.com/auth/spreadsheets" as const;
+
+export const SHEET_HEADERS = [
+  "post_key",
+  "title",
+  "content",
+  "image_url",
+  "scheduled_at",
+  "publish_mode",
+  "status",
+  "facebook_post_id",
+  "published_at",
+  "error_message",
+] as const;
+
+export type SheetHeader = (typeof SHEET_HEADERS)[number];
+
+export const PUBLISH_MODES = ["local", "facebook"] as const;
+export type PublishMode = (typeof PUBLISH_MODES)[number];
+
+export const POST_STATUSES = [
+  "pending",
+  "submitting",
+  "scheduled_on_facebook",
+  "published",
+  "failed",
+  "unknown",
+  "cancelled",
+  "needs_review",
+] as const;
+export type PostStatus = (typeof POST_STATUSES)[number];
+
+/** Statuses where Sheet content/schedule changes must not silently republish. */
+export const POST_STATUSES_LOCKED_FOR_CONTENT_CHANGE = [
+  "submitting",
+  "scheduled_on_facebook",
+  "published",
+  "unknown",
+] as const;
+
+export const ATTEMPT_STATUSES = ["started", "success", "failed", "unknown"] as const;
+export type AttemptStatus = (typeof ATTEMPT_STATUSES)[number];
+
+export const SYNC_RUN_STATUSES = ["running", "success", "partial", "failed"] as const;
+export type SyncRunStatus = (typeof SYNC_RUN_STATUSES)[number];

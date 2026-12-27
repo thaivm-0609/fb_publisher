@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config/env.js";
+
+describe("loadConfig", () => {
+  it("applies defaults and resolves database path", () => {
+    const config = loadConfig({
+      NODE_ENV: "test",
+      DATA_DIR: "C:\\tmp\\fb-publisher-test",
+    });
+    expect(config.HOST).toBe("127.0.0.1");
+    expect(config.PORT).toBe(3789);
+    expect(config.DEFAULT_TIMEZONE).toBe("Asia/Ho_Chi_Minh");
+    expect(config.databasePath).toBe("C:\\tmp\\fb-publisher-test\\app.db");
+  });
+
+  it("rejects non-localhost host", () => {
+    expect(() =>
+      loadConfig({
+        HOST: "0.0.0.0",
+        DATA_DIR: "C:\\tmp\\fb-publisher-test",
+      }),
+    ).toThrow();
+  });
+});

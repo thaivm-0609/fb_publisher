@@ -1,0 +1,18 @@
+{
+  "name": "facebook-publisher",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev:backend": "pnpm --filter @facebook-publisher/backend dev",
+    "start:backend": "pnpm --filter @facebook-publisher/backend start",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "pnpm -r run lint",
+    "db:generate": "pnpm --filter @facebook-publisher/backend db:generate",
+    "db:migrate": "pnpm --filter @facebook-publisher/backend db:migrate"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@9.15.0"
+}
