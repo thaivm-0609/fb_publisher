@@ -4,6 +4,7 @@
   "scripts": {
     "build": "pnpm -r run build",
     "dev:backend": "pnpm --filter @facebook-publisher/backend dev",
+    "dev:extension": "pnpm --filter @facebook-publisher/extension dev",
     "start:backend": "pnpm --filter @facebook-publisher/backend start",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
@@ -14,5 +15,10 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "pnpm": {
+    "overrides": {
+      "@vitejs/plugin-react": "5.1.4"
+    }
+  }
 }

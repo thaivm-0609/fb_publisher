@@ -2,7 +2,7 @@
 
 Phần mềm chạy **trên máy Windows** của bạn: đọc lịch đăng bài từ Google Sheet và đăng lên **một Trang Facebook**.
 
-Hiện tại dự án đang ở **giai đoạn 2**: máy chủ chạy trên Windows, có thể kết nối Google Sheet (OAuth), nhập bài và ghi trạng thái ngược lên Sheet. Chưa có giao diện Chrome, chưa đăng Facebook. Các bước dưới đây giúp bạn **cài đặt và khởi chạy**, kể cả khi bạn không rành lập trình.
+Hiện tại có **giao diện Chrome (bảng điều khiển)** + backend: Sheet, Page Facebook, đăng thủ công hoặc **đúng giờ local**. Chưa có lên lịch phía Facebook (`publish_mode=facebook`).
 
 ---
 
@@ -104,6 +104,40 @@ Chỉ chạy lại `install.bat` khi bạn nhận **bản cập nhật mới** c
 
 ---
 
+## Giờ đăng bài lấy từ đâu? (Google Sheet)
+
+Thời điểm đăng **không** gõ trong code. Bạn ghi trên Google Sheet, cột **`scheduled_at`**.
+
+Luồng chạy:
+
+1. Bạn soạn bài trên Sheet (tab mặc định `Content Calendar`).
+2. Backend **đọc Sheet khoảng mỗi 60 giây**, copy bài vào kho dữ liệu trên máy (SQLite).
+3. Worker **khoảng mỗi 12 giây** so sánh giờ máy với `scheduled_at`.
+4. Đến giờ (và chưa quá hạn trễ) thì **đăng lên Facebook Page** đã chọn.
+5. Ghi ngược cột `status` / `facebook_post_id` / `published_at` / `error_message` lên Sheet.
+
+Hàng 1 phải đúng tên cột (tiếng Anh, thứ tự này):
+
+| A | B | C | D | E | F | G | H | I | J |
+|---|---|---|---|---|---|---|---|---|---|
+| `post_key` | `title` | `content` | `image_url` | **`scheduled_at`** | `publish_mode` | `status` | `facebook_post_id` | `published_at` | `error_message` |
+
+Ví dụ:
+
+| post_key | title | content | image_url | scheduled_at | publish_mode | status |
+|----------|-------|---------|-----------|--------------|--------------|--------|
+| POST001 | Tết | Chúc mừng năm mới | https://example.com/a.jpg | `2026-12-28 15:00` | `local` | `pending` |
+
+Quy tắc:
+
+- **`scheduled_at`:** `YYYY-MM-DD HH:mm` (ví dụ `2026-12-28 15:00`). Giờ theo timezone khi kết nối Sheet, mặc định **`Asia/Ho_Chi_Minh`**. Không dùng `28/12/2026`.
+- **`publish_mode`:** ghi `local` thì máy bạn đăng đúng giờ. (`facebook` = lên lịch trên Facebook — chưa làm.)
+- **`post_key`:** mã ổn định, không đổi, không trùng.
+- **`status`:** để `pending`. Chương trình sẽ đổi thành `published` / `failed` / …
+- Máy **bật**, đã đăng nhập Windows, **`start-backend.bat` đang chạy**, đã kết nối Google + chọn Page.
+
+---
+
 ## Khi gặp lỗi
 
 | Hiện tượng | Việc nên làm |
@@ -120,26 +154,44 @@ Dữ liệu nội bộ (cơ sở dữ liệu, nhật ký) nằm ở:
 C:\Users\<tên-windows-của-bạn>\AppData\Local\FacebookPublisher\
 ```
 
-Không xóa thư mục này trừ khi được hướng dẫn.
+Không xóa thư mục này trừ khi được hướng dẫn. File **pairing.txt** trong thư mục đó là mã ghép cặp với tiện ích Chrome.
+
+---
+
+## Cài tiện ích Chrome (bảng điều khiển)
+
+1. Chạy backend (`start-backend.bat`) — **giữ cửa sổ đen mở**.
+2. Chạy `install.bat` (hoặc `build-extension.bat`) để tạo thư mục unpacked.
+
+3. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn:
+
+   `apps\extension\.output\chrome-mv3`
+
+   Khi sửa code giao diện: `pnpm dev:extension` rồi Reload trên chrome://extensions.
+4. Mở popup Facebook Publisher → **Mở dashboard**.
+5. Dán mã trong `%LOCALAPPDATA%\FacebookPublisher\pairing.txt` vào ô **Mã pairing** → Lưu và kết nối.
+6. Dùng các tab: Google Sheet, Facebook, Bài viết.
+
+Tiện ích **không** chứa token Google/Facebook.
 
 ---
 
 ## Chương trình đang làm được gì / chưa làm được gì
 
-**Đã có (giai đoạn 1–2)**
+**Đã có (giai đoạn 1–4 và giao diện Chrome)**
 
 - Cài và chạy máy chủ trên Windows
 - Kiểm tra sức khỏe tại `/api/health`
 - Lưu dữ liệu trên máy (SQLite)
 - Kết nối Google (OAuth), gắn một spreadsheet, đồng bộ bài viết, ghi cột trạng thái
+- Kết nối Facebook, chọn một Page, đăng thủ công bài chữ hoặc một ảnh
+- Lịch **local**: backend tự đăng khi đến giờ (máy bật, đã đăng nhập, có mạng). Đóng Chrome không dừng backend.
 
-Hướng dẫn Google Cloud: [docs/google-setup.md](./docs/google-setup.md).
+Hướng dẫn: [docs/google-setup.md](./docs/google-setup.md), [docs/meta-setup.md](./docs/meta-setup.md).
 
-**Chưa có (các giai đoạn sau)**
+**Chưa có**
 
-- Tiện ích Chrome (bảng điều khiển)
-- Kết nối Trang Facebook
-- Đăng bài tự động (lịch local / lịch Facebook)
+- Lên lịch phía Facebook (`publish_mode=facebook`)
 
 Khi các phần đó xong, README này sẽ được cập nhật thêm nút và màn hình cụ thể.
 
@@ -175,4 +227,17 @@ POST /api/sheets/connect
 POST /api/sheets/sync
 ```
 
-Tài liệu: [docs/google-setup.md](./docs/google-setup.md), [facebook-publisher-architecture.md](./facebook-publisher-architecture.md).
+Meta / Facebook (sau khi có App ID trong `.env`):
+
+```http
+POST /api/auth/meta/start
+GET  /api/auth/meta/callback
+GET  /api/auth/meta/status
+GET  /api/pages
+POST /api/pages/select
+GET  /api/posts
+POST /api/posts/:id/publish
+GET  /api/status
+```
+
+Tài liệu: [docs/google-setup.md](./docs/google-setup.md), [docs/meta-setup.md](./docs/meta-setup.md), [facebook-publisher-architecture.md](./facebook-publisher-architecture.md).

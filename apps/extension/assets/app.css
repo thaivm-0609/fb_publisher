@@ -1,0 +1,56 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #111827;
+  background: #f3f4f6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea {
+  font: inherit;
+}
+.wrap { padding: 16px; max-width: 1100px; margin: 0 auto; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.muted { color: #6b7280; font-size: 13px; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+label { display: block; font-size: 13px; margin: 8px 0 4px; font-weight: 600; }
+input, select, textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+button {
+  background: #111827;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button.secondary { background: #4b5563; }
+button.danger { background: #b91c1c; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.tabs button { background: #e5e7eb; color: #111827; }
+.tabs button.active { background: #111827; color: #fff; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+.ok { background: #d1fae5; color: #065f46; }
+.warn { background: #fef3c7; color: #92400e; }
+.err { background: #fee2e2; color: #991b1b; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.stat { background: #f9fafb; border-radius: 8px; padding: 10px; }
+.stat b { display: block; font-size: 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+.preview { max-width: 280px; white-space: pre-wrap; }
+.thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.error-banner { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
+.popup { width: 320px; padding: 14px; }

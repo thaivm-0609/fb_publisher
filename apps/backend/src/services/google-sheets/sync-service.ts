@@ -356,7 +356,21 @@ export class SyncService {
       .where(eq(posts.id, existing.id));
   }
 
-  private async writeManagedColumns(sheet: SheetRow): Promise<void> {
+  async writeManagedFieldsForPost(postId: number): Promise<void> {
+    const postRows = await this.db.select().from(posts).where(eq(posts.id, postId));
+    const post = postRows[0];
+    if (!post) {
+      return;
+    }
+    const sheetRows = await this.db.select().from(sheets).where(eq(sheets.id, post.sheetId));
+    const sheet = sheetRows[0];
+    if (!sheet) {
+      return;
+    }
+    await this.writeManagedColumns(sheet, post.postKey);
+  }
+
+  private async writeManagedColumns(sheet: SheetRow, onlyPostKey?: string): Promise<void> {
     const grid = await this.sheetsApi.readGrid(sheet.spreadsheetId, sheet.sheetName);
     const keyToRow = new Map<string, number>();
     for (let i = 1; i < grid.length; i++) {
@@ -368,6 +382,9 @@ export class SyncService {
 
     const allPosts = await this.db.select().from(posts).where(eq(posts.sheetId, sheet.id));
     for (const post of allPosts) {
+      if (onlyPostKey && post.postKey !== onlyPostKey) {
+        continue;
+      }
       const rowNumber = keyToRow.get(post.postKey);
       if (rowNumber === undefined) {
         continue;

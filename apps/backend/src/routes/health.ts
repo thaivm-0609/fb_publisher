@@ -16,6 +16,7 @@ export async function registerHealthRoutes(
       version: PACKAGE_VERSION,
       database: dbOk ? "ok" : "error",
       uptimeSeconds: Math.floor((Date.now() - deps.startedAt) / 1000),
+      pairingRequired: true,
     });
 
     if (!dbOk) {

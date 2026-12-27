@@ -50,4 +50,9 @@ export async function registerGoogleAuthRoutes(
     const status = await deps.googleOAuth.getStatus();
     return reply.send(googleAuthStatusSchema.parse(status));
   });
+
+  app.post("/api/auth/google/disconnect", async (_request, reply) => {
+    await deps.googleOAuth.disconnect();
+    return reply.send({ disconnected: true });
+  });
 }

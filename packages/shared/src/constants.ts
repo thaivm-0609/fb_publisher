@@ -6,6 +6,18 @@ export const DEFAULT_SHEET_TAB_NAME = "Content Calendar" as const;
 export const GOOGLE_SHEETS_SCOPE =
   "https://www.googleapis.com/auth/spreadsheets" as const;
 
+/** Current Graph API version verified against Meta docs (Pages API / Login) during Milestone 3. */
+export const DEFAULT_META_GRAPH_API_VERSION = "v27.0" as const;
+
+/** Permissions required to list Pages and publish as the Page (official Page Feed docs). */
+export const META_OAUTH_SCOPES = [
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_manage_posts",
+] as const;
+
+export const PUBLISH_SAFE_RETRY_STATUSES = ["pending", "failed"] as const;
+
 export const SHEET_HEADERS = [
   "post_key",
   "title",

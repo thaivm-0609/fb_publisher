@@ -1,0 +1,592 @@
+import { useCallback, useEffect, useState } from "react";
+import type {
+  DashboardResponse,
+  LogEntry,
+  PageRecord,
+  PostRecord,
+  Settings,
+} from "../../types/api";
+import {
+  api,
+  BackendClientError,
+  getExtensionConfig,
+  probeHealth,
+  saveExtensionConfig,
+  type ConnectionState,
+} from "../../services/backend-api";
+
+type Tab = "dashboard" | "sheet" | "facebook" | "posts" | "settings" | "logs";
+
+export function OptionsApp() {
+  const [tab, setTab] = useState<Tab>("dashboard");
+  const [state, setState] = useState<ConnectionState>("disconnected");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [backendUrl, setBackendUrl] = useState("http://127.0.0.1:3789");
+  const [pairingSecret, setPairingSecret] = useState("");
+  const [dash, setDash] = useState<DashboardResponse | null>(null);
+
+  const refresh = useCallback(async () => {
+    setError(null);
+    const cfg = await getExtensionConfig();
+    setBackendUrl(cfg.backendUrl);
+    setPairingSecret(cfg.pairingSecret);
+    const s = await probeHealth();
+    setState(s);
+    if (s === "connected") {
+      setDash(await api<DashboardResponse>("/api/dashboard"));
+    } else {
+      setDash(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : "Lỗi");
+    });
+  }, [refresh]);
+
+  async function savePairing() {
+    await saveExtensionConfig({ backendUrl, pairingSecret });
+    await refresh();
+  }
+
+  return (
+    <div className="wrap">
+      <h1>Facebook Publisher</h1>
+      <p className="muted">
+        Extension chỉ là bảng điều khiển. Token Google/Facebook không lưu ở đây.
+      </p>
+      {state === "disconnected" && (
+        <div className="error-banner">Backend chưa chạy. Hãy chạy start-backend.bat.</div>
+      )}
+      {state === "needs-pairing" && (
+        <div className="error-banner">
+          Dán mã ghép cặp từ file pairing.txt (thư mục %LOCALAPPDATA%\FacebookPublisher\).
+        </div>
+      )}
+      {error && <div className="error-banner">{error}</div>}
+
+      <div className="card">
+        <h2>Ghép cặp backend</h2>
+        <label>Địa chỉ backend</label>
+        <input value={backendUrl} onChange={(e) => setBackendUrl(e.target.value)} />
+        <label>Mã pairing</label>
+        <input
+          value={pairingSecret}
+          onChange={(e) => setPairingSecret(e.target.value)}
+          placeholder="dán nội dung pairing.txt"
+        />
+        <div className="row" style={{ marginTop: 10 }}>
+          <button type="button" onClick={() => void savePairing()}>
+            Lưu và kết nối
+          </button>
+          <button className="secondary" type="button" onClick={() => void refresh()}>
+            Làm mới
+          </button>
+          <span className={`badge ${state === "connected" ? "ok" : "warn"}`}>{state}</span>
+        </div>
+      </div>
+
+      <div className="tabs">
+        {(
+          [
+            ["dashboard", "Tổng quan"],
+            ["sheet", "Google Sheet"],
+            ["facebook", "Facebook"],
+            ["posts", "Bài viết"],
+            ["settings", "Cài đặt"],
+            ["logs", "Nhật ký"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            className={tab === id ? "active" : ""}
+            type="button"
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {state !== "connected" ? (
+        <div className="card muted">Kết nối backend trước để dùng các màn hình còn lại.</div>
+      ) : (
+        <>
+          {tab === "dashboard" && dash && <DashboardPanel dash={dash} />}
+          {tab === "sheet" && (
+            <SheetPanel
+              onError={setError}
+              busy={busy}
+              setBusy={setBusy}
+              onDone={() => void refresh()}
+            />
+          )}
+          {tab === "facebook" && (
+            <FacebookPanel
+              onError={setError}
+              setBusy={setBusy}
+              busy={busy}
+              onDone={() => void refresh()}
+            />
+          )}
+          {tab === "posts" && <PostsPanel onError={setError} />}
+          {tab === "settings" && <SettingsPanel onError={setError} />}
+          {tab === "logs" && <LogsPanel />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function DashboardPanel({ dash }: { dash: DashboardResponse }) {
+  return (
+    <div className="card">
+      <h2>Tổng quan</h2>
+      <div className="grid">
+        <div className="stat">
+          Google
+          <b>{dash.googleConnected ? "Đã nối" : "Chưa"}</b>
+        </div>
+        <div className="stat">
+          Facebook
+          <b>{dash.pageName ?? (dash.metaConnected ? "Chưa chọn Page" : "Chưa")}</b>
+        </div>
+        <div className="stat">
+          Pending <b>{dash.counts.pending}</b>
+        </div>
+        <div className="stat">
+          Đã đăng <b>{dash.counts.published}</b>
+        </div>
+        <div className="stat">
+          Lỗi <b>{dash.counts.failed}</b>
+        </div>
+        <div className="stat">
+          Unknown / review <b>{dash.counts.unknown + dash.counts.needsReview}</b>
+        </div>
+      </div>
+      <p className="muted">
+        Sync gần nhất: {dash.lastSyncedAt ?? "—"} · Publish gần nhất: {dash.lastPublishedAt ?? "—"}
+      </p>
+      <h2>5 bài sắp tới</h2>
+      {dash.upcoming.length === 0 ? (
+        <p className="muted">Chưa có bài pending.</p>
+      ) : (
+        <ul>
+          {dash.upcoming.map((p) => (
+            <li key={p.id}>
+              {p.scheduledAt} · {p.title ?? p.postKey} · {p.publishMode}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SheetPanel({
+  onError,
+  onDone,
+  busy,
+  setBusy,
+}: {
+  onError: (s: string | null) => void;
+  onDone: () => void;
+  busy: boolean;
+  setBusy: (v: boolean) => void;
+}) {
+  const [url, setUrl] = useState("");
+  const [sheetName, setSheetName] = useState("Content Calendar");
+  const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
+  const [result, setResult] = useState<string>("");
+
+  async function connect() {
+    onError(null);
+    setBusy(true);
+    try {
+      await api("/api/sheets/connect", {
+        method: "POST",
+        body: JSON.stringify({ spreadsheetUrl: url, sheetName, timezone }),
+      });
+      setResult("Đã kết nối spreadsheet.");
+      onDone();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Lỗi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startGoogle() {
+    setBusy(true);
+    onError(null);
+    try {
+      const res = await api<{ authorizationUrl: string }>("/api/auth/google/start", {
+        method: "POST",
+        body: "{}",
+      });
+      await chrome.tabs.create({ url: res.authorizationUrl });
+      setResult("Đã mở Google. Sau khi cấp quyền, bấm Đồng bộ.");
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Lỗi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function syncNow() {
+    setBusy(true);
+    onError(null);
+    try {
+      const res = await api<{ status: string; processedRows: number; invalidRows: number }>(
+        "/api/sheets/sync",
+        { method: "POST", body: "{}" },
+      );
+      setResult(
+        `Sync ${res.status}. Xử lý ${res.processedRows} hàng, lỗi ${res.invalidRows}.`,
+      );
+      onDone();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Lỗi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Google Sheet</h2>
+      <div className="row">
+        <button type="button" disabled={busy} onClick={() => void startGoogle()}>
+          Kết nối Google
+        </button>
+      </div>
+      <label>URL spreadsheet</label>
+      <input value={url} onChange={(e) => setUrl(e.target.value)} />
+      <label>Tên tab</label>
+      <input value={sheetName} onChange={(e) => setSheetName(e.target.value)} />
+      <label>Timezone</label>
+      <input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+      <div className="row" style={{ marginTop: 10 }}>
+        <button type="button" disabled={busy} onClick={() => void connect()}>
+          Kết nối / kiểm tra Sheet
+        </button>
+        <button className="secondary" type="button" disabled={busy} onClick={() => void syncNow()}>
+          Đồng bộ ngay
+        </button>
+      </div>
+      {result && <p className="muted">{result}</p>}
+    </div>
+  );
+}
+
+function FacebookPanel({
+  onError,
+  onDone,
+  busy,
+  setBusy,
+}: {
+  onError: (s: string | null) => void;
+  onDone: () => void;
+  busy: boolean;
+  setBusy: (v: boolean) => void;
+}) {
+  const [status, setStatus] = useState<{
+    connected: boolean;
+    accountId: string | null;
+    scopes: string[];
+    expiresAt: string | null;
+    graphApiVersion: string;
+  } | null>(null);
+  const [pages, setPages] = useState<{
+    selected: PageRecord | null;
+    accessible: Array<{ facebookPageId: string; pageName: string; tasks: string[] }>;
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    setStatus(await api("/api/auth/meta/status"));
+    setPages(await api("/api/pages"));
+  }, []);
+
+  useEffect(() => {
+    void load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Lỗi"));
+  }, [load, onError]);
+
+  async function connectFb() {
+    setBusy(true);
+    try {
+      const res = await api<{ authorizationUrl: string }>("/api/auth/meta/start", {
+        method: "POST",
+        body: "{}",
+      });
+      await chrome.tabs.create({ url: res.authorizationUrl });
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Lỗi");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Facebook Page</h2>
+      <p className="muted">
+        Tài khoản: {status?.connected ? status.accountId : "chưa nối"} · Graph{" "}
+        {status?.graphApiVersion ?? "—"}
+      </p>
+      <p className="muted">Quyền: {status?.scopes.join(", ") || "—"} (không hiện token)</p>
+      <p className="muted">
+        Token hết hạn (metadata): {status?.expiresAt ?? "không công bố giá trị token"}
+      </p>
+      <div className="row">
+        <button type="button" disabled={busy} onClick={() => void connectFb()}>
+          Kết nối / cấp lại quyền Facebook
+        </button>
+        <button
+          className="danger"
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void api("/api/auth/meta/disconnect", { method: "POST", body: "{}" }).then(onDone);
+          }}
+        >
+          Ngắt kết nối
+        </button>
+        <button className="secondary" type="button" onClick={() => void load()}>
+          Tải lại danh sách Page
+        </button>
+      </div>
+      <p>
+        Page đang chọn: <b>{pages?.selected?.pageName ?? "chưa chọn"}</b>
+      </p>
+      {(pages?.accessible.length ?? 0) === 0 ? (
+        <p className="muted">Chưa có Page. Nối Facebook rồi bấm tải lại.</p>
+      ) : (
+        <ul>
+          {pages!.accessible.map((p) => (
+            <li key={p.facebookPageId}>
+              {p.pageName}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  void api("/api/pages/select", {
+                    method: "POST",
+                    body: JSON.stringify({ facebookPageId: p.facebookPageId }),
+                  }).then(() => {
+                    onDone();
+                    return load();
+                  });
+                }}
+              >
+                Chọn
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
+  const [filter, setFilter] = useState("all");
+  const [posts, setPosts] = useState<PostRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    onError(null);
+    try {
+      const q = filter === "all" ? "" : `?status=${encodeURIComponent(filter)}`;
+      setPosts(await api<PostRecord[]>(`/api/posts${q}`));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Lỗi");
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, onError]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function act(id: number, action: "publish" | "cancel") {
+    try {
+      await api(`/api/posts/${id}/${action}`, { method: "POST", body: "{}" });
+      await load();
+    } catch (err) {
+      onError(err instanceof BackendClientError ? err.message : "Lỗi");
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Bài viết</h2>
+      <div className="row">
+        {["all", "pending", "scheduled_on_facebook", "published", "failed", "review"].map((f) => (
+          <button
+            key={f}
+            className={filter === f ? "" : "secondary"}
+            type="button"
+            onClick={() => setFilter(f)}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+      {loading && <p className="muted">Đang tải…</p>}
+      {!loading && posts.length === 0 && <p className="muted">Không có bài.</p>}
+      {posts.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Giờ (UTC)</th>
+              <th>Tiêu đề</th>
+              <th>Nội dung</th>
+              <th>Ảnh</th>
+              <th>Mode</th>
+              <th>Status</th>
+              <th>Lỗi</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {posts.map((p) => (
+              <tr key={p.id}>
+                <td>{p.scheduledAt}</td>
+                <td>{p.title ?? p.postKey}</td>
+                <td className="preview">{p.content.slice(0, 120)}</td>
+                <td>
+                  {p.imageUrl ? (
+                    <img className="thumb" src={p.imageUrl} alt="" />
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>{p.publishMode}</td>
+                <td>{p.status}</td>
+                <td className="preview">{p.lastError ?? ""}</td>
+                <td>
+                  {(p.status === "pending" || p.status === "failed") && (
+                    <button type="button" onClick={() => void act(p.id, "publish")}>
+                      Đăng ngay
+                    </button>
+                  )}
+                  {p.status === "pending" && (
+                    <button className="secondary" type="button" onClick={() => void act(p.id, "cancel")}>
+                      Hủy
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function SettingsPanel({ onError }: { onError: (s: string | null) => void }) {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    void api<Settings>("/api/settings")
+      .then(setSettings)
+      .catch((err: unknown) => onError(err instanceof Error ? err.message : "Lỗi"));
+  }, [onError]);
+
+  if (!settings) {
+    return <div className="card muted">Đang tải cài đặt…</div>;
+  }
+
+  return (
+    <div className="card">
+      <h2>Cài đặt</h2>
+      <label>Chu kỳ sync Sheet (ms)</label>
+      <input
+        type="number"
+        value={settings.sheetSyncIntervalMs}
+        onChange={(e) =>
+          setSettings({ ...settings, sheetSyncIntervalMs: Number(e.target.value) })
+        }
+      />
+      <label>Chu kỳ scheduler (ms)</label>
+      <input
+        type="number"
+        value={settings.schedulerIntervalMs}
+        onChange={(e) =>
+          setSettings({ ...settings, schedulerIntervalMs: Number(e.target.value) })
+        }
+      />
+      <label>Timezone mặc định</label>
+      <input
+        value={settings.defaultTimezone}
+        onChange={(e) => setSettings({ ...settings, defaultTimezone: e.target.value })}
+      />
+      <label>Chế độ đăng mặc định</label>
+      <select
+        value={settings.defaultPublishMode}
+        onChange={(e) =>
+          setSettings({
+            ...settings,
+            defaultPublishMode: e.target.value as "local" | "facebook",
+          })
+        }
+      >
+        <option value="local">local (máy này đăng)</option>
+        <option value="facebook">facebook (chưa hỗ trợ lịch Meta)</option>
+      </select>
+      <label>Trễ tối đa (phút)</label>
+      <input
+        type="number"
+        value={settings.maxLocalLatenessMinutes}
+        onChange={(e) =>
+          setSettings({ ...settings, maxLocalLatenessMinutes: Number(e.target.value) })
+        }
+      />
+      <p className="muted">
+        Chạy backend khi đăng nhập Windows: dùng Task Scheduler (Milestone 7). Hiện chạy
+        start-backend.bat.
+      </p>
+      <button
+        type="button"
+        onClick={() => {
+          void api("/api/settings", {
+            method: "PATCH",
+            body: JSON.stringify(settings),
+          })
+            .then(() => setMsg("Đã lưu. Khởi động lại backend nếu đổi chu kỳ worker."))
+            .catch((err: unknown) => onError(err instanceof Error ? err.message : "Lỗi"));
+        }}
+      >
+        Lưu
+      </button>
+      {msg && <p className="muted">{msg}</p>}
+    </div>
+  );
+}
+
+function LogsPanel() {
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  useEffect(() => {
+    void api<LogEntry[]>("/api/logs").then(setLogs);
+  }, []);
+  if (logs.length === 0) {
+    return <div className="card muted">Chưa có nhật ký.</div>;
+  }
+  return (
+    <div className="card">
+      <h2>Nhật ký</h2>
+      <ul>
+        {logs.map((l, i) => (
+          <li key={`${l.at}-${i}`}>
+            <span className="muted">{l.at}</span> [{l.kind}/{l.status}] {l.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

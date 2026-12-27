@@ -10,6 +10,10 @@ describe("loadConfig", () => {
     expect(config.HOST).toBe("127.0.0.1");
     expect(config.PORT).toBe(3789);
     expect(config.DEFAULT_TIMEZONE).toBe("Asia/Ho_Chi_Minh");
+    expect(config.META_GRAPH_API_VERSION).toBe("v27.0");
+    expect(config.SCHEDULER_INTERVAL_MS).toBe(12_000);
+    expect(config.MAX_LOCAL_LATENESS_MINUTES).toBe(1440);
+    expect(config.metaRedirectUri).toBe("http://127.0.0.1:3789/api/auth/meta/callback");
     expect(config.databasePath).toBe("C:\\tmp\\fb-publisher-test\\app.db");
   });
 

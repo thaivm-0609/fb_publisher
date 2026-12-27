@@ -4,6 +4,7 @@ import {
   type PublishMode,
 } from "@facebook-publisher/shared";
 import { AppError } from "../../utils/api-error.js";
+import { isPrivateOrLocalHost } from "../../utils/net.js";
 import { parseScheduledAt } from "./date-parse.js";
 
 export type NormalizedSheetRow = {
@@ -50,29 +51,6 @@ export function validateHeaders(headerRow: string[] | undefined): void {
       { expected, actual },
     );
   }
-}
-
-function isPrivateOrLocalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (host === "localhost" || host === "::1" || host.endsWith(".local")) {
-    return true;
-  }
-  if (host === "127.0.0.1" || host.startsWith("127.")) {
-    return true;
-  }
-  if (host === "0.0.0.0") {
-    return true;
-  }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const a = Number(ipv4[1]);
-    const b = Number(ipv4[2]);
-    if (a === 10) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-  }
-  return false;
 }
 
 export function validateImageUrl(raw: string, row: number): string {

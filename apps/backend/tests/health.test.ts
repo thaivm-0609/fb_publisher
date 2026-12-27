@@ -23,6 +23,7 @@ describe("GET /api/health", () => {
     expect(body.database).toBe("ok");
     expect(body.version).toBe("0.1.0");
     expect(typeof body.uptimeSeconds).toBe("number");
+    expect(body.pairingRequired).toBe(true);
 
     await app.close();
     sqlite.close();

@@ -10,6 +10,7 @@ import { resolveMigrationsFolder } from "../src/database/migrations-path.js";
 import { MemorySecretStore } from "../src/security/secret-store.js";
 import { InMemoryGoogleSheetsApi } from "../src/services/google-sheets/client.js";
 import type { GoogleOAuthAdapters } from "../src/services/google-sheets/oauth.js";
+import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 
 export const HEADER_ROW = [...SHEET_HEADERS];
 
@@ -28,8 +29,10 @@ export function removeDirs(bucket: string[]): void {
 export async function createTestApp(options?: {
   dataDir: string;
   omitGoogleClient?: boolean;
+  omitMetaApp?: boolean;
   googleOAuthAdapters?: GoogleOAuthAdapters;
   sheetsApi?: InMemoryGoogleSheetsApi;
+  metaGraph?: InMemoryMetaGraphClient;
 }) {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "test",
@@ -40,13 +43,18 @@ export async function createTestApp(options?: {
     env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
     env.GOOGLE_CLIENT_SECRET = "test-secret";
   }
+  if (!options?.omitMetaApp) {
+    env.META_APP_ID = "1234567890";
+    env.META_APP_SECRET = "meta-app-secret";
+  }
   const config = loadConfig(env);
   const { sqlite, db } = createDb(config.databasePath);
   migrate(db, { migrationsFolder: resolveMigrationsFolder() });
   const secretStore = new MemorySecretStore();
   const sheetsApi = options?.sheetsApi ?? new InMemoryGoogleSheetsApi();
+  const metaGraph = options?.metaGraph ?? new InMemoryMetaGraphClient();
 
-  const app = await buildApp({
+  const { app, scheduler, publisher } = await buildApp({
     config,
     sqlite,
     db,
@@ -54,9 +62,10 @@ export async function createTestApp(options?: {
     secretStore,
     googleSheetsApi: sheetsApi,
     googleOAuthAdapters: options?.googleOAuthAdapters,
+    metaGraph,
   });
 
-  return { app, sqlite, db, config, secretStore, sheetsApi };
+  return { app, sqlite, db, config, secretStore, sheetsApi, metaGraph, scheduler, publisher };
 }
 
 export function sampleGrid(rows: string[][]): string[][] {

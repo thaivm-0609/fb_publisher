@@ -5,9 +5,13 @@ import { buildApp } from "./app.js";
 import { createDb } from "./database/client.js";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { resolveMigrationsFolder } from "./database/migrations-path.js";
+import { pairingFilePath, resolvePairingSecret } from "./security/pairing.js";
 import { createSecretStore } from "./security/secret-store.js";
 import { LiveGoogleSheetsApi } from "./services/google-sheets/client.js";
 import { createGoogleOAuthService } from "./services/google-sheets/oauth.js";
+import { LiveMediaDownloader } from "./services/media/downloader.js";
+import { LiveMetaGraphClient } from "./services/meta/client.js";
+import { createMetaAuthService } from "./services/meta/oauth.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -20,9 +24,17 @@ async function main(): Promise<void> {
   const secretStore = await createSecretStore(config);
   const googleOAuth = createGoogleOAuthService(config, db, secretStore);
   const googleSheetsApi = new LiveGoogleSheetsApi(() => googleOAuth.getAccessToken());
+  const metaGraph = new LiveMetaGraphClient({
+    appId: config.META_APP_ID ?? "",
+    appSecret: config.META_APP_SECRET ?? "",
+    graphVersion: config.META_GRAPH_API_VERSION,
+  });
+  const metaAuth = createMetaAuthService(config, db, secretStore, metaGraph);
+
+  const pairingSecret = resolvePairingSecret(config);
 
   const startedAt = Date.now();
-  const app = await buildApp({
+  const { app, workers } = await buildApp({
     config,
     sqlite,
     db,
@@ -30,7 +42,17 @@ async function main(): Promise<void> {
     secretStore,
     googleOAuth,
     googleSheetsApi,
+    metaGraph,
+    metaAuth,
+    mediaDownloader: new LiveMediaDownloader(),
+    pairingSecret,
   });
+  workers.start();
+  app.log.info("Scheduler and sheet-sync workers started");
+  app.log.info(
+    { pairingFile: pairingFilePath(config) },
+    "Extension pairing secret is stored in pairing.txt (not logged)",
+  );
 
   try {
     await app.listen({ host: config.HOST, port: config.PORT });
@@ -52,6 +74,7 @@ async function main(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, "Shutting down");
+    workers.stop();
     await app.close();
     sqlite.close();
     process.exit(0);

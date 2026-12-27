@@ -31,6 +31,7 @@ export type GoogleOAuthService = {
     accountId: string | null;
     expiresAt: string | null;
   }>;
+  disconnect(): Promise<void>;
 };
 
 type PendingOAuth = {
@@ -334,6 +335,15 @@ export function createGoogleOAuthService(
         accountId: record.accountId,
         expiresAt: record.expiresAt,
       };
+    },
+
+    async disconnect() {
+      const rows = await db.select().from(oauthTokens).where(eq(oauthTokens.provider, PROVIDER));
+      const record = rows[0];
+      if (record) {
+        await secretStore.deleteSecret(record.tokenRef);
+        await db.delete(oauthTokens).where(eq(oauthTokens.id, record.id));
+      }
     },
   };
 }

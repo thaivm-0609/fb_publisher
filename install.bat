@@ -52,10 +52,19 @@ if errorlevel 1 (
   exit /b 1
 )
 
+call pnpm --filter @facebook-publisher/extension build
+if errorlevel 1 (
+  echo Bien dich tien ich Chrome that bai.
+  pause
+  exit /b 1
+)
+
 echo.
 echo ========================================
 echo  Cai dat xong.
-echo  Buoc tiep theo: chay file start-backend.bat
+echo  1. Chay start-backend.bat
+echo  2. Chrome: chrome://extensions → Developer mode → Load unpacked
+echo     Thu muc: apps\extension\.output\chrome-mv3
 echo ========================================
 echo.
 pause

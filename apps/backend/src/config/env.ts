@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DEFAULT_API_HOST,
   DEFAULT_API_PORT,
+  DEFAULT_META_GRAPH_API_VERSION,
   DEFAULT_TIMEZONE,
 } from "@facebook-publisher/shared";
 
@@ -28,15 +29,28 @@ const envSchema = z.object({
   DATA_DIR: z.string().min(1).default(defaultDataDir()),
   DEFAULT_TIMEZONE: z.string().min(1).default(DEFAULT_TIMEZONE),
   LOCAL_PAIRING_SECRET: z.string().min(16).optional(),
+  EXTENSION_ORIGINS: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  META_APP_ID: z.string().min(1).optional(),
+  META_APP_SECRET: z.string().min(1).optional(),
+  META_REDIRECT_URI: z.string().url().optional(),
+  META_GRAPH_API_VERSION: z
+    .string()
+    .regex(/^v\d+\.\d+$/, "META_GRAPH_API_VERSION must look like v27.0")
+    .default(DEFAULT_META_GRAPH_API_VERSION),
+  SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(12_000),
+  SHEET_SYNC_INTERVAL_MS: z.coerce.number().int().min(5000).default(60_000),
+  MAX_LOCAL_LATENESS_MINUTES: z.coerce.number().int().min(1).default(1440),
+  STALE_SUBMITTING_MS: z.coerce.number().int().min(1000).default(5 * 60_000),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
   databasePath: string;
   logsDir: string;
   googleRedirectUri: string;
+  metaRedirectUri: string;
 };
 
 export function loadConfig(
@@ -48,10 +62,14 @@ export function loadConfig(
   const googleRedirectUri =
     parsed.GOOGLE_REDIRECT_URI ??
     `http://${parsed.HOST}:${parsed.PORT}/api/auth/google/callback`;
+  const metaRedirectUri =
+    parsed.META_REDIRECT_URI ??
+    `http://${parsed.HOST}:${parsed.PORT}/api/auth/meta/callback`;
   return {
     ...parsed,
     databasePath,
     logsDir,
     googleRedirectUri,
+    metaRedirectUri,
   };
 }
