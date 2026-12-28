@@ -36,9 +36,9 @@ Cần thư mục gốc `fb_publisher` (có `install.bat`, `start-backend.bat`, `
 
 ## Bước 3 — Cài đặt dự án (một lần, hoặc khi cập nhật)
 
-1. Nhấp đúp `install.bat`.
+1. Nhấp đúp `install.bat` (thực chất chạy `install.ps1` — ổn định trên Windows 11).
 2. Nếu Windows chặn: **More info** → **Run anyway**.
-3. Đợi **Cài đặt xong**. File này cũng biên dịch tiện ích Chrome.
+3. Đợi **Cai dat xong**. File này cũng biên dịch tiện ích Chrome.
 
 Khi nhận bản cập nhật mới, chạy lại `install.bat`.
 
@@ -148,6 +148,7 @@ Không cần cài lại Node hay `install.bat`, trừ khi cập nhật dự án.
 
 | Hiện tượng | Việc nên làm |
 |------------|----------------|
+| `install.bat` in hàng loạt `'cho'`, `'ho'`, `'pnpm' is not recognized` (thường **Windows 11**) | `cmd.exe` đọc file `.bat` **sai khi file chỉ có xuống dòng kiểu Linux (LF)** — hay gặp sau khi copy từ Git/ZIP hoặc sửa bằng editor mặc định LF. **Cách 1:** cập nhật bản mới (file `install.bat` chỉ gọi `install.ps1`; logic nằm trong `.ps1`). **Cách 2:** trong thư mục `fb_publisher`, chuột phải `install.ps1` → **Run with PowerShell** (hoặc `powershell -ExecutionPolicy Bypass -File install.ps1`). **Cách 3:** tải lại repo có `.gitattributes` để `.bat` luôn là CRLF. |
 | `install.bat` không thấy Node.js | Cài Node LTS, khởi động lại máy, chạy lại. |
 | Cửa sổ đen tắt ngay | Chạy lại; đọc dòng đỏ. Thường chưa `install.bat`. |
 | Không mở được `/api/health` | Chưa chạy / đã đóng `start-backend.bat`. |
