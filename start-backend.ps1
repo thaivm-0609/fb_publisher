@@ -31,7 +31,8 @@ $useTls =
   ((Test-Path $defaultCert) -and (Test-Path (Join-Path $dataDir "certs\localhost-key.pem")))
 if ($useTls) {
     Write-Host "  https://127.0.0.1:3789/api/health"
-    Write-Host "  (Da bat HTTPS - dung 127.0.0.1; neu localhost khong vao duoc thi binh thuong tren Windows)"
+    Write-Host "  https://fb-publisher.lvh.me:3789/api/health"
+    Write-Host "  (HTTPS local. Meta OAuth dung hostname fb-publisher.lvh.me, khong dung 127.0.0.1)"
 } else {
     Write-Host "  http://127.0.0.1:3789/api/health"
 }

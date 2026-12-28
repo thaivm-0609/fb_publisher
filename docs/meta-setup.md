@@ -41,7 +41,7 @@ Chỉ khi trong **Use cases** bạn thấy dòng **Authenticate and request data
 3. **Client OAuth settings** → **Valid OAuth Redirect URIs** → dán **một dòng** (bắt buộc **https** với Facebook Login for Business):
 
    ```text
-   https://127.0.0.1:3789/api/auth/meta/callback
+   https://fb-publisher.lvh.me:3789/api/auth/meta/callback
    ```
 
 4. Bật **Client OAuth login** và **Web OAuth login** = **Yes** (nếu có).
@@ -49,9 +49,20 @@ Chỉ khi trong **Use cases** bạn thấy dòng **Authenticate and request data
 
 Nếu không thấy **Facebook Login for Business**: **Use cases** → **Add use cases** → tab **All** → thêm **Manage everything on your Page**, lưu và tải lại trang app.
 
+### App Domains / Site URL (bắt buộc với Facebook Login)
+
+Facebook Login kiểm tra **tên miền**. IP `127.0.0.1` và `localhost` thường bị từ chối hoặc lưu được trên form nhưng OAuth vẫn báo **Can't load URL**.
+
+Sau khi chạy `scripts\setup-local-https.ps1`, hostname local là `fb-publisher.lvh.me` (DNS công khai trỏ về `127.0.0.1`):
+
+1. **App settings** → **Basic** → **App Domains:** `fb-publisher.lvh.me`
+2. **Add platform** → **Website** → **Site URL:** `https://fb-publisher.lvh.me:3789/`
+3. Xóa domain cũ `127.0.0.1` / `localhost` nếu còn.
+4. **Save changes**.
+
 ### Meta bắt HTTPS — backend local phải bật TLS
 
-App đăng Page dùng **Facebook Login for Business**; ô redirect **không chấp nhận** `http://127.0.0.1...`. Backend mặc định chỉ `http` — cần một lần thiết lập HTTPS:
+App đăng Page dùng **Facebook Login for Business**; ô redirect **không chấp nhận** `http://...`. Backend mặc định chỉ `http` — cần một lần thiết lập HTTPS:
 
 1. Trong thư mục gốc `fb_publisher`, chạy (PowerShell):
 
@@ -61,11 +72,17 @@ App đăng Page dùng **Facebook Login for Business**; ô redirect **không ch�
 
    (Khuyến nghị cài trước: `winget install FiloSottile.mkcert` để trình duyệt tin chứng chỉ.)
 
-2. Khởi động lại `start-backend.bat`. Mở health: `https://127.0.0.1:3789/api/health` (trên Windows **dùng `127.0.0.1`**, không phải `localhost`, nếu trình duyệt không vào được).
+2. Khởi động lại `start-backend.bat`. Mở health:
+   - `https://127.0.0.1:3789/api/health` (extension / kiểm tra máy chủ)
+   - `https://fb-publisher.lvh.me:3789/api/health` (hostname Meta sẽ redirect về)
 3. Extension → **Địa chỉ backend**: `https://127.0.0.1:3789` → **Lưu và kết nối**
-4. URL trên Meta phải **trùng** `META_REDIRECT_URI` trong `.env` (sau script thường là URL ở bước 3).
+4. URL trên Meta phải **trùng** `META_REDIRECT_URI` trong `.env`:
 
-**Lưu ý:** Giữ **`127.0.0.1`** thống nhất trên Meta, `.env` (`META_REDIRECT_URI`), extension và thanh địa chỉ trình duyệt. `localhost` trên Windows đôi khi trỏ IPv6 trong khi máy chủ đang lắng nghe IPv4.
+   ```text
+   https://fb-publisher.lvh.me:3789/api/auth/meta/callback
+   ```
+
+**Lưu ý:** Backend vẫn lắng nghe `127.0.0.1`. Trình duyệt mở `fb-publisher.lvh.me` vì DNS (hoặc file hosts) trỏ hostname đó về `127.0.0.1`. Giữ hostname này thống nhất trên Meta và `META_REDIRECT_URI`.
 
 ### App ID / Secret
 
@@ -78,7 +95,7 @@ META_APP_ID=
 META_APP_SECRET=
 TLS_CERT_PATH=C:\Users\YOU\AppData\Local\FacebookPublisher\certs\localhost.pem
 TLS_KEY_PATH=C:\Users\YOU\AppData\Local\FacebookPublisher\certs\localhost-key.pem
-META_REDIRECT_URI=https://localhost:3789/api/auth/meta/callback
+META_REDIRECT_URI=https://fb-publisher.lvh.me:3789/api/auth/meta/callback
 META_GRAPH_API_VERSION=v27.0
 ```
 

@@ -1,20 +1,81 @@
 # Tao chung chi HTTPS local cho Meta OAuth (Facebook Login for Business bat buoc https).
+# Meta Login tu choi IP 127.0.0.1 khi kiem tra App Domains — dung hostname fb-publisher.lvh.me
+# (DNS cong khai tro ve 127.0.0.1, chi ban ghi A / IPv4).
 $ErrorActionPreference = "Stop"
+
+$MetaLocalHost = "fb-publisher.lvh.me"
+$MetaRedirectUri = "https://${MetaLocalHost}:3789/api/auth/meta/callback"
+$LarkRedirectUri = "https://127.0.0.1:3789/api/auth/lark/callback"
+
+function Refresh-ToolPath {
+    $env:PATH = @(
+        "$env:LOCALAPPDATA\Microsoft\WinGet\Links",
+        "$env:ProgramFiles\Git\usr\bin",
+        $env:PATH
+    ) -join ";"
+}
+
+function Find-Mkcert {
+    Refresh-ToolPath
+    $cmd = Get-Command mkcert -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $winget = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\mkcert.exe"
+    if (Test-Path $winget) { return $winget }
+    return $null
+}
 
 function Invoke-MkcertSafe {
     param(
+        [Parameter(Mandatory = $true)][string]$MkcertPath,
         [Parameter(Mandatory = $true)][string[]]$ArgumentList,
         [switch]$IgnoreExitCode
     )
     # mkcert in "CA already installed" ra stderr; PS 5.1 + $ErrorActionPreference Stop se coi do la loi.
     $prev = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    & mkcert @ArgumentList 2>&1 | Out-Null
+    & $MkcertPath @ArgumentList 2>&1 | Out-Null
     $exit = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if (-not $IgnoreExitCode -and $exit -ne 0) {
         Write-Host "mkcert that bai (ma thoat $exit)."
         exit 1
+    }
+}
+
+function Set-EnvValue {
+    param(
+        [Parameter(Mandatory = $true)][string]$Content,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)][string]$Value
+    )
+    $line = "$Name=$Value"
+    if ($Content -match "(?m)^$([regex]::Escape($Name))=") {
+        return [regex]::Replace($Content, "(?m)^$([regex]::Escape($Name))=.*$", $line)
+    }
+    $trimmed = $Content.TrimEnd()
+    if ($trimmed.Length -eq 0) { return "$line`r`n" }
+    return "$trimmed`r`n$line`r`n"
+}
+
+function Ensure-HostsEntry {
+    $hostsPath = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    $entry = "127.0.0.1 $MetaLocalHost"
+    try {
+        $raw = ""
+        if (Test-Path $hostsPath) {
+            $raw = Get-Content $hostsPath -Raw -ErrorAction Stop
+        }
+        if ($raw -notmatch [regex]::Escape($MetaLocalHost)) {
+            Add-Content -Path $hostsPath -Value "`r`n$entry" -Encoding ASCII -ErrorAction Stop
+            Write-Host "Da them hosts: $entry"
+        } else {
+            Write-Host "Hosts da co $MetaLocalHost"
+        }
+    } catch {
+        Write-Host "Khong ghi duoc file hosts (can quyen Administrator)."
+        Write-Host "DNS $MetaLocalHost van tro ve 127.0.0.1 neu may co Internet."
+        Write-Host "Neu trinh duyet khong mo duoc hostname, mo Notepad bang Run as administrator va them:"
+        Write-Host "  $entry"
     }
 }
 
@@ -31,18 +92,22 @@ $certFile = Join-Path $certDir "localhost.pem"
 $keyFile = Join-Path $certDir "localhost-key.pem"
 
 Write-Host "Thu muc chung chi: $certDir"
+Write-Host "Hostname Meta OAuth: $MetaLocalHost"
 Write-Host ""
 
-$mkcert = Get-Command mkcert -ErrorAction SilentlyContinue
-if ($mkcert) {
+Ensure-HostsEntry
+
+$mkcertPath = Find-Mkcert
+if ($mkcertPath) {
     Write-Host "Dang dung mkcert (trinh duyet tin cay, khuyen nghi)..."
-    Invoke-MkcertSafe -ArgumentList @("-install") -IgnoreExitCode
-    Invoke-MkcertSafe -ArgumentList @(
+    Invoke-MkcertSafe -MkcertPath $mkcertPath -ArgumentList @("-install") -IgnoreExitCode
+    Invoke-MkcertSafe -MkcertPath $mkcertPath -ArgumentList @(
         "-cert-file", $certFile,
         "-key-file", $keyFile,
-        "localhost", "127.0.0.1", "::1"
+        "localhost", "127.0.0.1", "::1", $MetaLocalHost
     )
 } else {
+    Refresh-ToolPath
     $openssl = Get-Command openssl -ErrorAction SilentlyContinue
     if (-not $openssl) {
         Write-Host "Khong tim thay mkcert hoac openssl."
@@ -60,11 +125,12 @@ distinguished_name = req_distinguished_name
 x509_extensions = v3_req
 prompt = no
 [req_distinguished_name]
-CN = localhost
+CN = $MetaLocalHost
 [v3_req]
 subjectAltName = @alt_names
 [alt_names]
 DNS.1 = localhost
+DNS.2 = $MetaLocalHost
 IP.1 = 127.0.0.1
 "@ | Set-Content -Path $cnf -Encoding ASCII
     & openssl req -x509 -newkey rsa:2048 -nodes -days 825 `
@@ -79,36 +145,35 @@ if (-not (Test-Path $certFile) -or -not (Test-Path $keyFile)) {
 }
 
 $envFile = Join-Path $repoRoot ".env"
-$lines = @(
-    "",
-    "# HTTPS local (Meta yeu cau https redirect) - them boi setup-local-https.ps1",
-    "HOST=127.0.0.1",
-    "TLS_CERT_PATH=$certFile",
-    "TLS_KEY_PATH=$keyFile",
-    "META_REDIRECT_URI=https://127.0.0.1:3789/api/auth/meta/callback",
-    "LARK_REDIRECT_URI=https://127.0.0.1:3789/api/auth/lark/callback"
-)
-
 if (Test-Path $envFile) {
-    $existing = Get-Content $envFile -Raw
-    foreach ($name in @("TLS_CERT_PATH", "TLS_KEY_PATH", "META_REDIRECT_URI", "LARK_REDIRECT_URI")) {
-        if ($existing -match "(?m)^$name=") {
-            Write-Host "Bo qua $name (da co trong .env). Sua tay neu can:"
-            Write-Host "  https://127.0.0.1:3789/api/auth/meta/callback"
-            $lines = $lines | Where-Object { $_ -notmatch "^$name=" }
-        }
-    }
-    Add-Content -Path $envFile -Value ($lines -join "`r`n")
+    $content = Get-Content $envFile -Raw
 } else {
-    ($lines -join "`r`n") | Set-Content -Path $envFile -Encoding ASCII
+    $content = ""
     Write-Host "Da tao $envFile - hay them META_APP_ID / LARK_APP_ID vao file."
 }
 
+$content = Set-EnvValue -Content $content -Name "HOST" -Value "127.0.0.1"
+$content = Set-EnvValue -Content $content -Name "TLS_CERT_PATH" -Value $certFile
+$content = Set-EnvValue -Content $content -Name "TLS_KEY_PATH" -Value $keyFile
+$content = Set-EnvValue -Content $content -Name "META_REDIRECT_URI" -Value $MetaRedirectUri
+if ($content -notmatch "(?m)^LARK_REDIRECT_URI=") {
+    $content = Set-EnvValue -Content $content -Name "LARK_REDIRECT_URI" -Value $LarkRedirectUri
+}
+
+Set-Content -Path $envFile -Value $content.TrimEnd() -Encoding ASCII
+Add-Content -Path $envFile -Value "" -Encoding ASCII
+
+Write-Host ""
+Write-Host "Da ghi META_REDIRECT_URI=$MetaRedirectUri"
 Write-Host ""
 Write-Host "Xong. Tiep theo:"
-Write-Host "1. Meta app -> Facebook Login for Business -> Valid OAuth Redirect URIs:"
-Write-Host "   https://127.0.0.1:3789/api/auth/meta/callback"
-Write-Host "2. Lark Open Platform (neu dung): them cung URL https neu Lark cho phep."
-Write-Host "3. Khoi dong lai start-backend.bat"
-Write-Host "4. Extension -> Dashboard -> Dia chi backend: https://127.0.0.1:3789"
+Write-Host "1. Meta app -> App settings -> Basic:"
+Write-Host "   App Domains: $MetaLocalHost"
+Write-Host "   Website Site URL: https://${MetaLocalHost}:3789/"
+Write-Host "2. Facebook Login for Business -> Valid OAuth Redirect URIs:"
+Write-Host "   $MetaRedirectUri"
+Write-Host "3. Lark Open Platform (neu dung): giu URL 127.0.0.1 neu Lark dang dung duoc."
+Write-Host "4. Khoi dong lai start-backend.bat"
+Write-Host "5. Mo health: https://${MetaLocalHost}:3789/api/health"
+Write-Host "6. Extension -> Dashboard -> Dia chi backend: https://127.0.0.1:3789"
 Write-Host "   (Luu va ket noi lai; doc pairing.txt neu can)"

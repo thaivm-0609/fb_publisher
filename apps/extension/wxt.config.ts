@@ -14,6 +14,7 @@ export default defineConfig({
       "http://localhost/*",
       "https://127.0.0.1/*",
       "https://localhost/*",
+      "https://fb-publisher.lvh.me/*",
     ],
   },
 });
