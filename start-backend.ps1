@@ -24,7 +24,11 @@ Write-Host "Chuong trinh dang chay."
 Write-Host ""
 Write-Host "Mo Chrome hoac Edge, dan dia chi nay vao thanh dia chi:"
 $envPath = Join-Path $PSScriptRoot ".env"
-$useTls = (Test-Path $envPath) -and ((Get-Content $envPath -Raw) -match "(?m)^TLS_CERT_PATH=")
+$dataDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "FacebookPublisher" } else { Join-Path $PSScriptRoot ".data" }
+$defaultCert = Join-Path $dataDir "certs\localhost.pem"
+$useTls =
+  ((Test-Path $envPath) -and ((Get-Content $envPath -Raw) -match "(?m)^TLS_CERT_PATH=")) -or
+  ((Test-Path $defaultCert) -and (Test-Path (Join-Path $dataDir "certs\localhost-key.pem")))
 if ($useTls) {
     Write-Host "  https://127.0.0.1:3789/api/health"
     Write-Host "  (Da bat HTTPS - dung 127.0.0.1; neu localhost khong vao duoc thi binh thuong tren Windows)"

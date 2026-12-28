@@ -47,6 +47,7 @@ export type BuildAppOptions = {
   metaAuth?: MetaAuthService;
   mediaDownloader?: MediaDownloader;
   pairingSecret?: string;
+  https?: { key: Buffer; cert: Buffer };
 };
 
 export async function buildApp(options: BuildAppOptions) {
@@ -60,6 +61,7 @@ export async function buildApp(options: BuildAppOptions) {
           }
         : false,
     bodyLimit: 256 * 1024,
+    ...(options.https ? { https: options.https } : {}),
   });
 
   if (options.pairingSecret) {

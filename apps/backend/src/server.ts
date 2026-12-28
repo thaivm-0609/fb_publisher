@@ -38,6 +38,20 @@ async function main(): Promise<void> {
 
   const pairingSecret = resolvePairingSecret(config);
 
+  let httpsOpts: { key: Buffer; cert: Buffer } | undefined;
+  if (config.tlsCertPath && config.tlsKeyPath) {
+    if (!fs.existsSync(config.tlsCertPath) || !fs.existsSync(config.tlsKeyPath)) {
+      console.error(
+        "TLS_CERT_PATH / TLS_KEY_PATH set but files missing. Run scripts/setup-local-https.ps1",
+      );
+      process.exit(1);
+    }
+    httpsOpts = {
+      key: fs.readFileSync(config.tlsKeyPath),
+      cert: fs.readFileSync(config.tlsCertPath),
+    };
+  }
+
   const startedAt = Date.now();
   const { app, workers } = await buildApp({
     config,
@@ -51,6 +65,7 @@ async function main(): Promise<void> {
     metaAuth,
     mediaDownloader: new LiveMediaDownloader(),
     pairingSecret,
+    https: httpsOpts,
   });
   workers.start();
   app.log.info("Scheduler and sheet-sync workers started");
@@ -59,47 +74,14 @@ async function main(): Promise<void> {
     "Extension pairing secret is stored in pairing.txt (not logged)",
   );
 
-  try {
-    const listenOpts: { host: string; port: number; https?: { key: Buffer; cert: Buffer } } = {
-      host: config.HOST,
-      port: config.PORT,
-    };
-    if (config.tlsCertPath && config.tlsKeyPath) {
-      if (!fs.existsSync(config.tlsCertPath) || !fs.existsSync(config.tlsKeyPath)) {
-        app.log.error(
-          { cert: config.tlsCertPath, key: config.tlsKeyPath },
-          "TLS_CERT_PATH / TLS_KEY_PATH set but files missing. Run scripts/setup-local-https.ps1",
-        );
-        process.exit(1);
-      }
-      listenOpts.https = {
-        key: fs.readFileSync(config.tlsKeyPath),
-        cert: fs.readFileSync(config.tlsCertPath),
-      };
-    }
-    await app.listen(listenOpts);
+  if (!httpsOpts && (config.META_APP_ID || config.META_APP_SECRET)) {
+    app.log.warn(
+      "Backend dang chay HTTP (khong TLS). Meta OAuth can https - chay scripts/setup-local-https.ps1 va khoi dong lai, hoac them TLS_CERT_PATH vao .env",
+    );
+  }
 
-    // Also bind ::1 so https://localhost (IPv6) reaches the same server on Windows.
-    if (config.HOST === "127.0.0.1") {
-      await new Promise<void>((resolve, reject) => {
-        const srv = app.server;
-        const onError = (err: NodeJS.ErrnoException) => {
-          srv.off("error", onError);
-          if (err.code === "EADDRINUSE" || err.code === "EADDRNOTAVAIL" || err.code === "EAFNOSUPPORT") {
-            app.log.warn({ code: err.code }, "IPv6 loopback (::1) not available; use 127.0.0.1 in the browser");
-            resolve();
-            return;
-          }
-          reject(err);
-        };
-        srv.once("error", onError);
-        srv.listen({ port: config.PORT, host: "::1" }, () => {
-          srv.off("error", onError);
-          app.log.info({ host: "::1", port: config.PORT }, "Also listening on IPv6 loopback (localhost)");
-          resolve();
-        });
-      });
-    }
+  try {
+    await app.listen({ host: config.HOST, port: config.PORT });
 
     app.log.info(
       {
@@ -107,7 +89,7 @@ async function main(): Promise<void> {
         port: config.PORT,
         origin: config.publicOrigin,
         healthUrl: `${config.publicOrigin}/api/health`,
-        tls: Boolean(listenOpts.https),
+        tls: Boolean(httpsOpts),
         dataDir: config.DATA_DIR,
       },
       "Backend listening",

@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import {
@@ -70,12 +71,26 @@ export function loadConfig(
   const databasePath = path.join(parsed.DATA_DIR, "app.db");
   const logsDir = path.join(parsed.DATA_DIR, "logs");
 
-  const tlsCertPath = parsed.TLS_CERT_PATH ? path.resolve(parsed.TLS_CERT_PATH) : null;
-  const tlsKeyPath = parsed.TLS_KEY_PATH ? path.resolve(parsed.TLS_KEY_PATH) : null;
-  const tlsEnabled =
+  let tlsCertPath = parsed.TLS_CERT_PATH ? path.resolve(parsed.TLS_CERT_PATH) : null;
+  let tlsKeyPath = parsed.TLS_KEY_PATH ? path.resolve(parsed.TLS_KEY_PATH) : null;
+
+  const autoCert = path.join(parsed.DATA_DIR, "certs", "localhost.pem");
+  const autoKey = path.join(parsed.DATA_DIR, "certs", "localhost-key.pem");
+  if (fs.existsSync(autoCert) && fs.existsSync(autoKey)) {
+    const envCertOk = tlsCertPath !== null && fs.existsSync(tlsCertPath);
+    const envKeyOk = tlsKeyPath !== null && fs.existsSync(tlsKeyPath);
+    if (!envCertOk || !envKeyOk) {
+      tlsCertPath = autoCert;
+      tlsKeyPath = autoKey;
+    }
+  }
+
+  const tlsFilesOk =
     tlsCertPath !== null &&
     tlsKeyPath !== null &&
-    env.NODE_ENV !== "test";
+    fs.existsSync(tlsCertPath) &&
+    fs.existsSync(tlsKeyPath);
+  const tlsEnabled = tlsFilesOk && env.NODE_ENV !== "test";
 
   // Windows: "localhost" may resolve to ::1 while we bind 127.0.0.1 — keep the same host in URLs/Meta.
   const publicHost = parsed.HOST;
