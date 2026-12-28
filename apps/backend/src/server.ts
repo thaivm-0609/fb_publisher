@@ -78,11 +78,35 @@ async function main(): Promise<void> {
       };
     }
     await app.listen(listenOpts);
+
+    // Also bind ::1 so https://localhost (IPv6) reaches the same server on Windows.
+    if (config.HOST === "127.0.0.1") {
+      await new Promise<void>((resolve, reject) => {
+        const srv = app.server;
+        const onError = (err: NodeJS.ErrnoException) => {
+          srv.off("error", onError);
+          if (err.code === "EADDRINUSE" || err.code === "EADDRNOTAVAIL" || err.code === "EAFNOSUPPORT") {
+            app.log.warn({ code: err.code }, "IPv6 loopback (::1) not available; use 127.0.0.1 in the browser");
+            resolve();
+            return;
+          }
+          reject(err);
+        };
+        srv.once("error", onError);
+        srv.listen({ port: config.PORT, host: "::1" }, () => {
+          srv.off("error", onError);
+          app.log.info({ host: "::1", port: config.PORT }, "Also listening on IPv6 loopback (localhost)");
+          resolve();
+        });
+      });
+    }
+
     app.log.info(
       {
         host: config.HOST,
         port: config.PORT,
         origin: config.publicOrigin,
+        healthUrl: `${config.publicOrigin}/api/health`,
         tls: Boolean(listenOpts.https),
         dataDir: config.DATA_DIR,
       },

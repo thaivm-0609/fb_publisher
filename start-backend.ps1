@@ -23,7 +23,14 @@ if (-not (Test-Path $server)) {
 Write-Host "Chuong trinh dang chay."
 Write-Host ""
 Write-Host "Mo Chrome hoac Edge, dan dia chi nay vao thanh dia chi:"
-Write-Host "  http://127.0.0.1:3789/api/health"
+$envPath = Join-Path $PSScriptRoot ".env"
+$useTls = (Test-Path $envPath) -and ((Get-Content $envPath -Raw) -match "(?m)^TLS_CERT_PATH=")
+if ($useTls) {
+    Write-Host "  https://127.0.0.1:3789/api/health"
+    Write-Host "  (Da bat HTTPS - dung 127.0.0.1; neu localhost khong vao duoc thi binh thuong tren Windows)"
+} else {
+    Write-Host "  http://127.0.0.1:3789/api/health"
+}
 Write-Host ""
 Write-Host 'Neu thay dong chu "status":"ok" la thanh cong.'
 Write-Host ""

@@ -85,8 +85,8 @@ $lines = @(
     "HOST=127.0.0.1",
     "TLS_CERT_PATH=$certFile",
     "TLS_KEY_PATH=$keyFile",
-    "META_REDIRECT_URI=https://localhost:3789/api/auth/meta/callback",
-    "LARK_REDIRECT_URI=https://localhost:3789/api/auth/lark/callback"
+    "META_REDIRECT_URI=https://127.0.0.1:3789/api/auth/meta/callback",
+    "LARK_REDIRECT_URI=https://127.0.0.1:3789/api/auth/lark/callback"
 )
 
 if (Test-Path $envFile) {
@@ -94,7 +94,7 @@ if (Test-Path $envFile) {
     foreach ($name in @("TLS_CERT_PATH", "TLS_KEY_PATH", "META_REDIRECT_URI", "LARK_REDIRECT_URI")) {
         if ($existing -match "(?m)^$name=") {
             Write-Host "Bo qua $name (da co trong .env). Sua tay neu can:"
-            Write-Host "  https://localhost:3789/api/auth/meta/callback"
+            Write-Host "  https://127.0.0.1:3789/api/auth/meta/callback"
             $lines = $lines | Where-Object { $_ -notmatch "^$name=" }
         }
     }
@@ -107,8 +107,8 @@ if (Test-Path $envFile) {
 Write-Host ""
 Write-Host "Xong. Tiep theo:"
 Write-Host "1. Meta app -> Facebook Login for Business -> Valid OAuth Redirect URIs:"
-Write-Host "   https://localhost:3789/api/auth/meta/callback"
+Write-Host "   https://127.0.0.1:3789/api/auth/meta/callback"
 Write-Host "2. Lark Open Platform (neu dung): them cung URL https neu Lark cho phep."
 Write-Host "3. Khoi dong lai start-backend.bat"
-Write-Host "4. Extension -> Dashboard -> Dia chi backend: https://localhost:3789"
+Write-Host "4. Extension -> Dashboard -> Dia chi backend: https://127.0.0.1:3789"
 Write-Host "   (Luu va ket noi lai; doc pairing.txt neu can)"

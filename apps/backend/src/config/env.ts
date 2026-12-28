@@ -77,7 +77,8 @@ export function loadConfig(
     tlsKeyPath !== null &&
     env.NODE_ENV !== "test";
 
-  const publicHost = parsed.HOST === "127.0.0.1" ? "localhost" : parsed.HOST;
+  // Windows: "localhost" may resolve to ::1 while we bind 127.0.0.1 — keep the same host in URLs/Meta.
+  const publicHost = parsed.HOST;
   const scheme = tlsEnabled ? "https" : "http";
   const publicOrigin = `${scheme}://${publicHost}:${parsed.PORT}`;
 

@@ -41,7 +41,7 @@ Chỉ khi trong **Use cases** bạn thấy dòng **Authenticate and request data
 3. **Client OAuth settings** → **Valid OAuth Redirect URIs** → dán **một dòng** (bắt buộc **https** với Facebook Login for Business):
 
    ```text
-   https://localhost:3789/api/auth/meta/callback
+   https://127.0.0.1:3789/api/auth/meta/callback
    ```
 
 4. Bật **Client OAuth login** và **Web OAuth login** = **Yes** (nếu có).
@@ -61,11 +61,11 @@ App đăng Page dùng **Facebook Login for Business**; ô redirect **không ch�
 
    (Khuyến nghị cài trước: `winget install FiloSottile.mkcert` để trình duyệt tin chứng chỉ.)
 
-2. Khởi động lại `start-backend.bat`. Mở health: `https://localhost:3789/api/health`
-3. Extension → **Địa chỉ backend**: `https://localhost:3789` → **Lưu và kết nối**
+2. Khởi động lại `start-backend.bat`. Mở health: `https://127.0.0.1:3789/api/health` (trên Windows **dùng `127.0.0.1`**, không phải `localhost`, nếu trình duyệt không vào được).
+3. Extension → **Địa chỉ backend**: `https://127.0.0.1:3789` → **Lưu và kết nối**
 4. URL trên Meta phải **trùng** `META_REDIRECT_URI` trong `.env` (sau script thường là URL ở bước 3).
 
-**Lưu ý:** Dùng `localhost`, không `127.0.0.1`, trong URL https để khớp chứng chỉ và redirect Meta.
+**Lưu ý:** Giữ **`127.0.0.1`** thống nhất trên Meta, `.env` (`META_REDIRECT_URI`), extension và thanh địa chỉ trình duyệt. `localhost` trên Windows đôi khi trỏ IPv6 trong khi máy chủ đang lắng nghe IPv4.
 
 ### App ID / Secret
 
