@@ -1,6 +1,23 @@
 # Tao chung chi HTTPS local cho Meta OAuth (Facebook Login for Business bat buoc https).
 $ErrorActionPreference = "Stop"
 
+function Invoke-MkcertSafe {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [switch]$IgnoreExitCode
+    )
+    # mkcert in "CA already installed" ra stderr; PS 5.1 + $ErrorActionPreference Stop se coi do la loi.
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & mkcert @ArgumentList 2>&1 | Out-Null
+    $exit = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if (-not $IgnoreExitCode -and $exit -ne 0) {
+        Write-Host "mkcert that bai (ma thoat $exit)."
+        exit 1
+    }
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $dataDir = if ($env:LOCALAPPDATA) {
     Join-Path $env:LOCALAPPDATA "FacebookPublisher"
@@ -19,8 +36,12 @@ Write-Host ""
 $mkcert = Get-Command mkcert -ErrorAction SilentlyContinue
 if ($mkcert) {
     Write-Host "Dang dung mkcert (trinh duyet tin cay, khuyen nghi)..."
-    & mkcert -install 2>$null
-    & mkcert -cert-file $certFile -key-file $keyFile localhost 127.0.0.1 ::1
+    Invoke-MkcertSafe -ArgumentList @("-install") -IgnoreExitCode
+    Invoke-MkcertSafe -ArgumentList @(
+        "-cert-file", $certFile,
+        "-key-file", $keyFile,
+        "localhost", "127.0.0.1", "::1"
+    )
 } else {
     $openssl = Get-Command openssl -ErrorAction SilentlyContinue
     if (-not $openssl) {
