@@ -101,7 +101,7 @@ Chi tiết: [docs/meta-setup.md](./docs/meta-setup.md).
 
 1. Tạo Meta app, thêm Facebook Login, redirect:
 
-   `http://127.0.0.1:3789/api/auth/meta/callback`
+   `https://localhost:3789/api/auth/meta/callback` (Meta bắt **https** — chạy `scripts\setup-local-https.ps1` một lần; xem [docs/meta-setup.md](./docs/meta-setup.md))
 
 2. Điền `META_APP_ID` / `META_APP_SECRET` vào `.env`, khởi động lại backend.
 3. Dashboard → tab **Facebook** → **Kết nối / cấp lại quyền Facebook** → chọn **một** Page.

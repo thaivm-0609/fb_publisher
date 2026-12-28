@@ -18,23 +18,67 @@ App **Development mode** chỉ đăng được Page mà admin / tester / develop
 
 ## 1. Tạo Meta app
 
-1. Mở [Meta for Developers](https://developers.facebook.com/).
-2. Tạo app (Facebook Login + Pages).
-3. Thêm sản phẩm **Facebook Login**.
-4. Facebook Login → Settings → **Valid OAuth Redirect URIs**:
+1. Mở [Meta for Developers](https://developers.facebook.com/) → **My Apps** → **Create App**.
+2. Khi chọn **use case** (bước Use cases):
+   - Bấm tab **All** (không chỉ **Featured**).
+   - Chọn **Manage everything on your Page** / **Quản lý mọi thứ trên Trang của bạn** — đúng với app đăng bài lên Page.
+   - **Không** cần (và thường **không chọn được**) use case **Authenticate and request data from users with Facebook Login**: Meta coi nó **không tương thích** với use case Pages. Đó là lý do bạn **không thấy Authenticate** trong list sau khi đã chọn Pages.
+3. Sau khi tạo app, Meta thường tự thêm **Facebook Login for Business** — dùng mục này để khai báo callback (xem mục B bên dưới), không tìm use case Authenticate.
+4. **Use case không xóa được.** Nếu lỡ tạo app không có Pages / không có Login for Business, tạo **app Meta mới** và chọn **Manage everything on your Page** ngay từ đầu.
 
-   `http://127.0.0.1:3789/api/auth/meta/callback`
+### Chỗ nhập callback URL (giao diện Meta mới, ~2024+)
 
-   Phải khớp `META_REDIRECT_URI` và cổng backend.
+Meta **không** còn mục **Add product → Facebook Login** như tutorial cũ. Làm theo một trong hai đường:
 
-5. Settings → Basic: copy **App ID** và **App Secret**. Không commit secret.
+**A — App chỉ có use case “Facebook Login” (consumer, hiếm với project này)**
+
+Chỉ khi trong **Use cases** bạn thấy dòng **Authenticate and request data from users with Facebook Login** → **Customize** → **Facebook Login** → **Settings** → **Valid OAuth Redirect URIs**.
+
+**B — App đăng Page (khuyến nghị — hầu hết trường hợp của bạn)**
+
+1. Menu trái tìm **Facebook Login for Business** (đôi khi nằm dưới **Products** hoặc trong **Dashboard**).
+2. Vào **Settings** (hoặc **Configurations** rồi chọn configuration mặc định → phần OAuth).
+3. **Client OAuth settings** → **Valid OAuth Redirect URIs** → dán **một dòng** (bắt buộc **https** với Facebook Login for Business):
+
+   ```text
+   https://localhost:3789/api/auth/meta/callback
+   ```
+
+4. Bật **Client OAuth login** và **Web OAuth login** = **Yes** (nếu có).
+5. **Save changes**.
+
+Nếu không thấy **Facebook Login for Business**: **Use cases** → **Add use cases** → tab **All** → thêm **Manage everything on your Page**, lưu và tải lại trang app.
+
+### Meta bắt HTTPS — backend local phải bật TLS
+
+App đăng Page dùng **Facebook Login for Business**; ô redirect **không chấp nhận** `http://127.0.0.1...`. Backend mặc định chỉ `http` — cần một lần thiết lập HTTPS:
+
+1. Trong thư mục gốc `fb_publisher`, chạy (PowerShell):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\setup-local-https.ps1
+   ```
+
+   (Khuyến nghị cài trước: `winget install FiloSottile.mkcert` để trình duyệt tin chứng chỉ.)
+
+2. Khởi động lại `start-backend.bat`. Mở health: `https://localhost:3789/api/health`
+3. Extension → **Địa chỉ backend**: `https://localhost:3789` → **Lưu và kết nối**
+4. URL trên Meta phải **trùng** `META_REDIRECT_URI` trong `.env` (sau script thường là URL ở bước 3).
+
+**Lưu ý:** Dùng `localhost`, không `127.0.0.1`, trong URL https để khớp chứng chỉ và redirect Meta.
+
+### App ID / Secret
+
+**App settings** → **Basic** → copy **App ID** và **App Secret** vào `.env`. Không commit secret.
 
 ## 2. File `.env`
 
 ```env
 META_APP_ID=
 META_APP_SECRET=
-META_REDIRECT_URI=http://127.0.0.1:3789/api/auth/meta/callback
+TLS_CERT_PATH=C:\Users\YOU\AppData\Local\FacebookPublisher\certs\localhost.pem
+TLS_KEY_PATH=C:\Users\YOU\AppData\Local\FacebookPublisher\certs\localhost-key.pem
+META_REDIRECT_URI=https://localhost:3789/api/auth/meta/callback
 META_GRAPH_API_VERSION=v27.0
 ```
 

@@ -48,6 +48,9 @@ const envSchema = z.object({
   SHEET_SYNC_INTERVAL_MS: z.coerce.number().int().min(5000).default(60_000),
   MAX_LOCAL_LATENESS_MINUTES: z.coerce.number().int().min(1).default(1440),
   STALE_SUBMITTING_MS: z.coerce.number().int().min(1000).default(5 * 60_000),
+  /** Paths to PEM files — when both exist, backend listens on HTTPS (Meta OAuth redirect). */
+  TLS_CERT_PATH: z.string().min(1).optional(),
+  TLS_KEY_PATH: z.string().min(1).optional(),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -55,6 +58,9 @@ export type AppConfig = z.infer<typeof envSchema> & {
   logsDir: string;
   larkRedirectUri: string;
   metaRedirectUri: string;
+  tlsCertPath: string | null;
+  tlsKeyPath: string | null;
+  publicOrigin: string;
 };
 
 export function loadConfig(
@@ -63,17 +69,31 @@ export function loadConfig(
   const parsed = envSchema.parse(env);
   const databasePath = path.join(parsed.DATA_DIR, "app.db");
   const logsDir = path.join(parsed.DATA_DIR, "logs");
+
+  const tlsCertPath = parsed.TLS_CERT_PATH ? path.resolve(parsed.TLS_CERT_PATH) : null;
+  const tlsKeyPath = parsed.TLS_KEY_PATH ? path.resolve(parsed.TLS_KEY_PATH) : null;
+  const tlsEnabled =
+    tlsCertPath !== null &&
+    tlsKeyPath !== null &&
+    env.NODE_ENV !== "test";
+
+  const publicHost = parsed.HOST === "127.0.0.1" ? "localhost" : parsed.HOST;
+  const scheme = tlsEnabled ? "https" : "http";
+  const publicOrigin = `${scheme}://${publicHost}:${parsed.PORT}`;
+
   const larkRedirectUri =
-    parsed.LARK_REDIRECT_URI ??
-    `http://${parsed.HOST}:${parsed.PORT}/api/auth/lark/callback`;
+    parsed.LARK_REDIRECT_URI ?? `${publicOrigin}/api/auth/lark/callback`;
   const metaRedirectUri =
-    parsed.META_REDIRECT_URI ??
-    `http://${parsed.HOST}:${parsed.PORT}/api/auth/meta/callback`;
+    parsed.META_REDIRECT_URI ?? `${publicOrigin}/api/auth/meta/callback`;
+
   return {
     ...parsed,
     databasePath,
     logsDir,
     larkRedirectUri,
     metaRedirectUri,
+    tlsCertPath,
+    tlsKeyPath,
+    publicOrigin,
   };
 }

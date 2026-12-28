@@ -60,9 +60,32 @@ async function main(): Promise<void> {
   );
 
   try {
-    await app.listen({ host: config.HOST, port: config.PORT });
+    const listenOpts: { host: string; port: number; https?: { key: Buffer; cert: Buffer } } = {
+      host: config.HOST,
+      port: config.PORT,
+    };
+    if (config.tlsCertPath && config.tlsKeyPath) {
+      if (!fs.existsSync(config.tlsCertPath) || !fs.existsSync(config.tlsKeyPath)) {
+        app.log.error(
+          { cert: config.tlsCertPath, key: config.tlsKeyPath },
+          "TLS_CERT_PATH / TLS_KEY_PATH set but files missing. Run scripts/setup-local-https.ps1",
+        );
+        process.exit(1);
+      }
+      listenOpts.https = {
+        key: fs.readFileSync(config.tlsKeyPath),
+        cert: fs.readFileSync(config.tlsCertPath),
+      };
+    }
+    await app.listen(listenOpts);
     app.log.info(
-      { host: config.HOST, port: config.PORT, dataDir: config.DATA_DIR },
+      {
+        host: config.HOST,
+        port: config.PORT,
+        origin: config.publicOrigin,
+        tls: Boolean(listenOpts.https),
+        dataDir: config.DATA_DIR,
+      },
       "Backend listening",
     );
   } catch (err) {
