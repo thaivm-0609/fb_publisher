@@ -60,7 +60,7 @@ if (-not (Test-Path $certFile) -or -not (Test-Path $keyFile)) {
 $envFile = Join-Path $repoRoot ".env"
 $lines = @(
     "",
-    "# HTTPS local (Meta yeu cau https redirect) — them boi setup-local-https.ps1",
+    "# HTTPS local (Meta yeu cau https redirect) - them boi setup-local-https.ps1",
     "HOST=127.0.0.1",
     "TLS_CERT_PATH=$certFile",
     "TLS_KEY_PATH=$keyFile",
@@ -79,8 +79,8 @@ if (Test-Path $envFile) {
     }
     Add-Content -Path $envFile -Value ($lines -join "`r`n")
 } else {
-    ($lines -join "`r`n") | Set-Content -Path $envFile -Encoding UTF8
-    Write-Host "Da tao $envFile — hay them META_APP_ID / LARK_APP_ID vao file."
+    ($lines -join "`r`n") | Set-Content -Path $envFile -Encoding ASCII
+    Write-Host "Da tao $envFile - hay them META_APP_ID / LARK_APP_ID vao file."
 }
 
 Write-Host ""
