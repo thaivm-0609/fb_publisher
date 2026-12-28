@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { posts, publishAttempts, sheets } from "../src/database/schema/index.js";
-import { calculateContentHash } from "../src/services/google-sheets/content-hash.js";
-import { InMemoryGoogleSheetsApi } from "../src/services/google-sheets/client.js";
+import { calculateContentHash } from "../src/services/spreadsheet/content-hash.js";
+import { InMemorySpreadsheetApi } from "../src/services/spreadsheet/memory.js";
 import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 import { claimDueLocalPost } from "../src/services/scheduler/claim.js";
 import { utcNow } from "../src/utils/time.js";
@@ -87,7 +87,7 @@ async function insertLocalPost(
 describe("local scheduler", () => {
   it("publishes a due local post and writes managed Sheet columns", async () => {
     const dataDir = tempDataDir(tempDirs);
-    const sheetsApi = new InMemoryGoogleSheetsApi();
+    const sheetsApi = new InMemorySpreadsheetApi();
     const spreadsheetId = "1AbCdefGhIJkLmnopQRstuVWxyzSCHED01";
     sheetsApi.seed(spreadsheetId, "Cal", "Content Calendar", [
       HEADER_ROW,

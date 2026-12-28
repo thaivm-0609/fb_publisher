@@ -1,140 +1,146 @@
 # Facebook Publisher
 
-Phần mềm chạy **trên máy Windows** của bạn: đọc lịch đăng bài từ Google Sheet và đăng lên **một Trang Facebook**.
+Phần mềm chạy **trên máy Windows**: đọc lịch đăng bài từ **một bảng Lark Sheets** và đăng lên **một Trang Facebook**.
 
-Hiện tại có **giao diện Chrome (bảng điều khiển)** + backend: Sheet, Page Facebook, đăng thủ công hoặc **đúng giờ local**. Chưa có lên lịch phía Facebook (`publish_mode=facebook`).
+Bạn dùng **tiện ích Chrome** làm bảng điều khiển. Máy chủ (backend) chạy trên máy bạn, tự đồng bộ Sheet và đăng bài đúng giờ (`publish_mode=local`) khi Windows đang bật và backend đang chạy.
+
+**Chưa có:** lên lịch phía Facebook (`publish_mode=facebook`).
 
 ---
 
 ## Máy cần gì
 
 - Windows 10 hoặc Windows 11
-- Kết nối Internet (lần cài đầu tiên)
-- Trình duyệt Chrome hoặc Edge
+- Internet
+- Chrome hoặc Edge
+- Tài khoản **Lark** (hoặc Feishu) có quyền sửa spreadsheet
+- Tài khoản Facebook quản lý **một Page** dùng để test/đăng
 
-Không cần biết lập trình. Chỉ cần làm lần lượt theo số thứ tự, **không bỏ bước**.
-
----
-
-## Bước 1 — Cài Node.js (chỉ làm một lần trên máy)
-
-Node.js là phần mềm giúp Facebook Publisher chạy. Giống như cài Word trước khi mở file `.docx`.
-
-1. Mở trình duyệt, vào: [https://nodejs.org](https://nodejs.org)
-2. Tải bản **LTS** (ô màu xanh, bản ổn định).
-3. Mở file vừa tải, bấm **Next** đến hết. Có thể để nguyên các tùy chọn mặc định.
-4. **Khởi động lại máy** (quan trọng, để Windows nhận lệnh mới).
-
-Kiểm tra đã cài xong:
-
-1. Bấm phím Windows, gõ `cmd`, mở **Command Prompt**.
-2. Gõ đúng dòng này rồi Enter:
-
-   ```text
-   node -v
-   ```
-
-3. Nếu hiện một dòng kiểu `v20...` hoặc `v22...` là thành công. Đóng cửa sổ đó.
-
-Nếu báo lỗi kiểu “không nhận ra lệnh”, cài lại Node.js rồi khởi động lại máy.
+Không cần biết lập trình. Làm lần lượt theo số thứ tự, **không bỏ bước**.
 
 ---
 
-## Bước 2 — Có thư mục dự án trên máy
+## Bước 1 — Cài Node.js (một lần)
 
-Bạn cần thư mục `fb_publisher` (chứa các file như `install.bat`, `start-backend.bat`, `package.json`).
-
-- Nếu ai đó đã copy sẵn thư mục này cho bạn: mở thư mục đó trong File Explorer.
-- Nếu bạn tự tải từ Git: giải nén hoặc clone xong, mở đúng thư mục gốc (không phải thư mục con `apps`).
-
----
-
-## Bước 3 — Cài đặt dự án (chỉ làm một lần, hoặc khi cập nhật)
-
-1. Trong File Explorer, vào thư mục `fb_publisher`.
-2. **Nhấp đúp** file `install.bat`.
-3. Nếu Windows hỏi “Windows protected your PC”, chọn **More info** → **Run anyway**.
-4. Đợi đến khi hiện chữ **Cài đặt xong** (có thể 1–3 phút).
-5. Bấm phím bất kỳ để đóng cửa sổ.
-
-Nếu thất bại: kiểm tra mạng, rồi chạy lại `install.bat`.
+1. Vào [https://nodejs.org](https://nodejs.org), tải bản **LTS**.
+2. Cài đặt (Next đến hết), rồi **khởi động lại máy**.
+3. Mở Command Prompt, gõ `node -v`. Thấy `v20…` hoặc `v22…` là được.
 
 ---
 
-## Bước 4 — Khởi chạy
+## Bước 2 — Thư mục dự án
 
-1. Trong cùng thư mục, **nhấp đúp** `start-backend.bat`.
-2. **Để cửa sổ đen đó mở.** Đóng cửa sổ là tắt chương trình.
-3. Mở Chrome hoặc Edge, dán vào thanh địa chỉ:
+Cần thư mục gốc `fb_publisher` (có `install.bat`, `start-backend.bat`, `package.json`). Mở đúng thư mục này, không phải thư mục con `apps`.
+
+---
+
+## Bước 3 — Cài đặt dự án (một lần, hoặc khi cập nhật)
+
+1. Nhấp đúp `install.bat`.
+2. Nếu Windows chặn: **More info** → **Run anyway**.
+3. Đợi **Cài đặt xong**. File này cũng biên dịch tiện ích Chrome.
+
+Khi nhận bản cập nhật mới, chạy lại `install.bat`.
+
+---
+
+## Bước 4 — Chạy máy chủ
+
+1. Nhấp đúp `start-backend.bat`. **Để cửa sổ đen mở.**
+2. Trình duyệt mở:
 
    ```text
    http://127.0.0.1:3789/api/health
    ```
 
-4. Thành công khi trang hiện nội dung gần giống:
+3. Thành công khi JSON có `"status":"ok"` và `"database":"ok"`. Có thể thấy `"pairingRequired":true` — bình thường.
 
-   ```text
-   {"status":"ok","version":"0.1.0","database":"ok","uptimeSeconds":...}
-   ```
-
-`status` phải là `ok` và `database` phải là `ok`. Đó là tín hiệu máy chủ đang chạy trên máy bạn.
+Tắt: cửa sổ đen → **Ctrl + C**. Đóng Chrome **không** tắt máy chủ.
 
 ---
 
-## Tắt chương trình
+## Bước 5 — Cài tiện ích Chrome
 
-1. Quay lại cửa sổ đen của `start-backend.bat`.
-2. Nhấn **Ctrl + C**.
-3. Nếu hỏi có dừng không, gõ `Y` rồi Enter.
-4. Đóng cửa sổ.
+1. Backend đang chạy.
+2. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn:
 
-Chrome có thể đóng bất cứ lúc nào; **không** tự tắt máy chủ. Muốn đăng bài theo lịch (sau này), máy phải **bật**, đã **đăng nhập Windows**, và cửa sổ máy chủ (hoặc tiến trình tương đương) **đang chạy**.
+   `apps\extension\.output\chrome-mv3`
 
----
+   (Nếu chưa có thư mục này: chạy `install.bat` hoặc `build-extension.bat`.)
 
-## Lần sau dùng lại
+3. Bấm icon **Facebook Publisher** → **Mở dashboard**.
+4. Mở file `%LOCALAPPDATA%\FacebookPublisher\pairing.txt`, copy mã, dán vào **Mã pairing** → **Lưu và kết nối**.
 
-Không cần cài Node.js hay chạy `install.bat` nữa.
+Tiện ích **không** chứa token Lark hay Facebook.
 
-1. Mở thư mục `fb_publisher`.
-2. Nhấp đúp `start-backend.bat`.
-3. Kiểm tra lại địa chỉ `http://127.0.0.1:3789/api/health`.
-
-Chỉ chạy lại `install.bat` khi bạn nhận **bản cập nhật mới** của dự án, hoặc khi khởi chạy báo chưa cài đặt.
+Khi sửa code giao diện: `pnpm dev:extension` rồi Reload trên `chrome://extensions`.
 
 ---
 
-## Giờ đăng bài lấy từ đâu? (Google Sheet)
+## Bước 6 — Kết nối Lark Sheet
 
-Thời điểm đăng **không** gõ trong code. Bạn ghi trên Google Sheet, cột **`scheduled_at`**.
+Chi tiết Open Platform: [docs/lark-setup.md](./docs/lark-setup.md).
 
-Luồng chạy:
+Tóm tắt:
 
-1. Bạn soạn bài trên Sheet (tab mặc định `Content Calendar`).
-2. Backend **đọc Sheet khoảng mỗi 60 giây**, copy bài vào kho dữ liệu trên máy (SQLite).
-3. Worker **khoảng mỗi 12 giây** so sánh giờ máy với `scheduled_at`.
-4. Đến giờ (và chưa quá hạn trễ) thì **đăng lên Facebook Page** đã chọn.
-5. Ghi ngược cột `status` / `facebook_post_id` / `published_at` / `error_message` lên Sheet.
+1. Tạo Custom App trên [Lark Open Platform](https://open.larksuite.com/app), thêm redirect:
 
-Hàng 1 phải đúng tên cột (tiếng Anh, thứ tự này):
+   `http://127.0.0.1:3789/api/auth/lark/callback`
+
+2. Copy App ID / App Secret vào file `.env` ở thư mục gốc (xem `.env.example`). Khởi động lại `start-backend.bat`.
+3. Dashboard → tab **Lark Sheet** → **Kết nối Lark** → cấp quyền trên trình duyệt.
+4. Dán URL spreadsheet dạng `https://….larksuite.com/sheets/…` (không dùng URL `/wiki/…`).
+5. Tab mặc định `Content Calendar` → **Kết nối / kiểm tra Sheet** → **Đồng bộ ngay**.
+
+---
+
+## Bước 7 — Kết nối Facebook Page
+
+Chi tiết: [docs/meta-setup.md](./docs/meta-setup.md).
+
+1. Tạo Meta app, thêm Facebook Login, redirect:
+
+   `http://127.0.0.1:3789/api/auth/meta/callback`
+
+2. Điền `META_APP_ID` / `META_APP_SECRET` vào `.env`, khởi động lại backend.
+3. Dashboard → tab **Facebook** → kết nối → chọn **một** Page.
+
+App Development mode chỉ đăng được Page mà admin/tester của app quản lý.
+
+---
+
+## Giờ đăng bài lấy từ đâu?
+
+Bạn ghi trên **Lark Sheet**, cột **`scheduled_at`**. Backend đọc Sheet (~60 giây/lần), lưu SQLite, rồi (~12 giây/lần) đăng khi đến giờ.
+
+Hàng 1 phải đúng tên cột, đúng thứ tự:
 
 | A | B | C | D | E | F | G | H | I | J |
 |---|---|---|---|---|---|---|---|---|---|
 | `post_key` | `title` | `content` | `image_url` | **`scheduled_at`** | `publish_mode` | `status` | `facebook_post_id` | `published_at` | `error_message` |
 
-Ví dụ:
-
 | post_key | title | content | image_url | scheduled_at | publish_mode | status |
 |----------|-------|---------|-----------|--------------|--------------|--------|
 | POST001 | Tết | Chúc mừng năm mới | https://example.com/a.jpg | `2026-12-28 15:00` | `local` | `pending` |
 
-Quy tắc:
+- **`scheduled_at`:** `YYYY-MM-DD HH:mm`, timezone mặc định `Asia/Ho_Chi_Minh`. Không dùng `28/12/2026`.
+- **`publish_mode`:** `local` = máy này đăng. `facebook` = chưa hỗ trợ.
+- **`post_key`:** mã ổn định, không trùng, không đổi.
+- **`image_url`:** trống = bài chữ; nếu có thì HTTPS công khai (không localhost).
+- **`status`:** để `pending`; chương trình ghi lại `published` / `failed` / …
+- Máy bật, đã đăng nhập Windows, `start-backend.bat` đang chạy, đã nối Lark + chọn Page.
 
-- **`scheduled_at`:** `YYYY-MM-DD HH:mm` (ví dụ `2026-12-28 15:00`). Giờ theo timezone khi kết nối Sheet, mặc định **`Asia/Ho_Chi_Minh`**. Không dùng `28/12/2026`.
-- **`publish_mode`:** ghi `local` thì máy bạn đăng đúng giờ. (`facebook` = lên lịch trên Facebook — chưa làm.)
-- **`post_key`:** mã ổn định, không đổi, không trùng.
-- **`status`:** để `pending`. Chương trình sẽ đổi thành `published` / `failed` / …
-- Máy **bật**, đã đăng nhập Windows, **`start-backend.bat` đang chạy**, đã kết nối Google + chọn Page.
+SQLite trên máy là hàng đợi đăng bài. Sheet là nơi soạn lịch; backend chỉ ghi ngược các cột G–J.
+
+---
+
+## Lần sau dùng lại
+
+1. `start-backend.bat`
+2. Mở extension (đã load unpacked)
+3. Kiểm tra dashboard đã kết nối
+
+Không cần cài lại Node hay `install.bat`, trừ khi cập nhật dự án.
 
 ---
 
@@ -142,64 +148,41 @@ Quy tắc:
 
 | Hiện tượng | Việc nên làm |
 |------------|----------------|
-| `install.bat` báo không tìm thấy Node.js | Cài Node.js LTS, **khởi động lại máy**, chạy lại `install.bat`. |
-| Cửa sổ hiện rồi tắt ngay | Chạy lại; đọc dòng chữ đỏ. Thường do chưa chạy `install.bat`. |
-| Trình duyệt không mở được `http://127.0.0.1:3789/api/health` | Chưa chạy `start-backend.bat`, hoặc đã đóng cửa sổ đen. Chạy lại rồi F5 trình duyệt. |
-| Báo cổng 3789 đang được dùng | Đã có một cửa sổ chương trình đang chạy. Dùng cửa sổ đó, hoặc tắt cửa sổ cũ rồi chạy mới. |
-| Trang health không có `"status":"ok"` | Chụp màn hình cửa sổ đen và trang trình duyệt, gửi cho người hỗ trợ kỹ thuật. |
+| `install.bat` không thấy Node.js | Cài Node LTS, khởi động lại máy, chạy lại. |
+| Cửa sổ đen tắt ngay | Chạy lại; đọc dòng đỏ. Thường chưa `install.bat`. |
+| Không mở được `/api/health` | Chưa chạy / đã đóng `start-backend.bat`. |
+| Cổng 3789 đang dùng | Đã có backend khác. Dùng cửa sổ đó hoặc tắt rồi chạy mới. |
+| Extension: backend chưa chạy | Chạy `start-backend.bat`, bấm Làm mới. |
+| Extension: cần mã pairing | Dán nội dung `pairing.txt` trong `%LOCALAPPDATA%\FacebookPublisher\`. |
+| Lark báo chưa cấu hình | Thiếu `LARK_APP_ID` / `LARK_APP_SECRET` trong `.env`. |
+| URL Sheet không nhận | Phải là `/sheets/…` trên larksuite.com hoặc feishu.cn, không phải Google hay Wiki. |
+| Facebook không đăng được | App Development: chỉ Page của admin/tester. Ảnh phải HTTPS công khai. |
 
-Dữ liệu nội bộ (cơ sở dữ liệu, nhật ký) nằm ở:
+Dữ liệu nội bộ:
 
 ```text
-C:\Users\<tên-windows-của-bạn>\AppData\Local\FacebookPublisher\
+C:\Users\<tên-windows>\AppData\Local\FacebookPublisher\
 ```
 
-Không xóa thư mục này trừ khi được hướng dẫn. File **pairing.txt** trong thư mục đó là mã ghép cặp với tiện ích Chrome.
+Gồm `app.db`, `logs`, `pairing.txt`. Không xóa trừ khi được hướng dẫn.
 
 ---
 
-## Cài tiện ích Chrome (bảng điều khiển)
+## Chương trình đang làm được gì
 
-1. Chạy backend (`start-backend.bat`) — **giữ cửa sổ đen mở**.
-2. Chạy `install.bat` (hoặc `build-extension.bat`) để tạo thư mục unpacked.
+- Máy chủ local, SQLite, health `/api/health`
+- Tiện ích Chrome: dashboard, pairing
+- Lark OAuth, gắn một spreadsheet, đồng bộ, ghi cột trạng thái
+- Facebook OAuth, chọn một Page, đăng chữ hoặc một ảnh
+- Lịch **local** khi backend chạy
 
-3. Chrome → `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn:
-
-   `apps\extension\.output\chrome-mv3`
-
-   Khi sửa code giao diện: `pnpm dev:extension` rồi Reload trên chrome://extensions.
-4. Mở popup Facebook Publisher → **Mở dashboard**.
-5. Dán mã trong `%LOCALAPPDATA%\FacebookPublisher\pairing.txt` vào ô **Mã pairing** → Lưu và kết nối.
-6. Dùng các tab: Google Sheet, Facebook, Bài viết.
-
-Tiện ích **không** chứa token Google/Facebook.
-
----
-
-## Chương trình đang làm được gì / chưa làm được gì
-
-**Đã có (giai đoạn 1–4 và giao diện Chrome)**
-
-- Cài và chạy máy chủ trên Windows
-- Kiểm tra sức khỏe tại `/api/health`
-- Lưu dữ liệu trên máy (SQLite)
-- Kết nối Google (OAuth), gắn một spreadsheet, đồng bộ bài viết, ghi cột trạng thái
-- Kết nối Facebook, chọn một Page, đăng thủ công bài chữ hoặc một ảnh
-- Lịch **local**: backend tự đăng khi đến giờ (máy bật, đã đăng nhập, có mạng). Đóng Chrome không dừng backend.
-
-Hướng dẫn: [docs/google-setup.md](./docs/google-setup.md), [docs/meta-setup.md](./docs/meta-setup.md).
-
-**Chưa có**
-
-- Lên lịch phía Facebook (`publish_mode=facebook`)
-
-Khi các phần đó xong, README này sẽ được cập nhật thêm nút và màn hình cụ thể.
+**Chưa có:** `publish_mode=facebook` (lên lịch trên Facebook).
 
 ---
 
 ## Dành cho người cài hộ (kỹ thuật)
 
-Yêu cầu: Node.js 20+, pnpm 9 (qua Corepack).
+Node.js 20+, pnpm 9 (Corepack).
 
 ```bat
 corepack enable
@@ -207,29 +190,23 @@ corepack prepare pnpm@9.15.0 --activate
 pnpm install
 pnpm --filter @facebook-publisher/shared build
 pnpm --filter @facebook-publisher/backend build
+pnpm --filter @facebook-publisher/extension build
 pnpm start:backend
 ```
 
-Chế độ phát triển (tự nạp lại khi sửa code): `pnpm dev:backend`.
+Phát triển: `pnpm dev:backend`, `pnpm dev:extension`. Kiểm tra: `pnpm test`, `pnpm typecheck`.
 
-Kiểm tra: `pnpm test` và `pnpm typecheck`.
-
-Cấu hình mẫu: file `.env.example`. Máy chủ chỉ lắng nghe `127.0.0.1`, cổng mặc định `3789`.
-
-Google Sheets (sau khi có Client ID trong `.env`):
+Backend chỉ lắng nghe `127.0.0.1:3789`. Cấu hình: `.env.example`.
 
 ```http
-POST /api/auth/google/start
-GET  /api/auth/google/callback   (Google chuyển hướng về đây)
-GET  /api/auth/google/status
+POST /api/auth/lark/start
+GET  /api/auth/lark/callback
+GET  /api/auth/lark/status
+POST /api/auth/lark/disconnect
 GET  /api/sheets
 POST /api/sheets/connect
 POST /api/sheets/sync
-```
 
-Meta / Facebook (sau khi có App ID trong `.env`):
-
-```http
 POST /api/auth/meta/start
 GET  /api/auth/meta/callback
 GET  /api/auth/meta/status
@@ -237,7 +214,12 @@ GET  /api/pages
 POST /api/pages/select
 GET  /api/posts
 POST /api/posts/:id/publish
+POST /api/posts/:id/cancel
+GET  /api/dashboard
 GET  /api/status
+GET  /api/logs
+GET  /api/settings
+PATCH /api/settings
 ```
 
-Tài liệu: [docs/google-setup.md](./docs/google-setup.md), [docs/meta-setup.md](./docs/meta-setup.md), [facebook-publisher-architecture.md](./facebook-publisher-architecture.md).
+Tài liệu: [docs/lark-setup.md](./docs/lark-setup.md), [docs/meta-setup.md](./docs/meta-setup.md), [docs/architecture.md](./docs/architecture.md), [facebook-publisher-architecture.md](./facebook-publisher-architecture.md).

@@ -24,7 +24,7 @@ export type PageRecord = {
 };
 
 export type DashboardResponse = {
-  googleConnected: boolean;
+  larkConnected: boolean;
   metaConnected: boolean;
   pageName: string | null;
   lastSyncedAt: string | null;

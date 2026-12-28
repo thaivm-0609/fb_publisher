@@ -1,24 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseSpreadsheetUrl } from "../src/services/google-sheets/url.js";
+import { parseSpreadsheetUrl } from "../src/services/lark/url.js";
 
 describe("parseSpreadsheetUrl", () => {
-  it("extracts the ID from a standard edit URL", () => {
+  it("extracts the token from a Lark sheets URL", () => {
     expect(
-      parseSpreadsheetUrl(
-        "https://docs.google.com/spreadsheets/d/1AbCdefGhIJkLmnopQRstuVWxyz0123456789/edit#gid=0",
-      ),
-    ).toBe("1AbCdefGhIJkLmnopQRstuVWxyz0123456789");
+      parseSpreadsheetUrl("https://company.larksuite.com/sheets/shtcnAbCdEfGhIjKlMnOp/edit"),
+    ).toBe("shtcnAbCdEfGhIjKlMnOp");
   });
 
-  it("accepts a raw spreadsheet ID", () => {
-    expect(parseSpreadsheetUrl("1AbCdefGhIJkLmnopQRstuVWxyz0123456789")).toBe(
-      "1AbCdefGhIJkLmnopQRstuVWxyz0123456789",
-    );
+  it("accepts a raw spreadsheet token", () => {
+    expect(parseSpreadsheetUrl("shtcnAbCdEfGhIjKlMnOp")).toBe("shtcnAbCdEfGhIjKlMnOp");
   });
 
-  it("rejects non-Google URLs", () => {
-    expect(() => parseSpreadsheetUrl("https://example.com/sheet")).toThrow(
-      /Google Sheets/,
+  it("rejects non-Lark URLs", () => {
+    expect(() => parseSpreadsheetUrl("https://docs.google.com/spreadsheets/d/abc/edit")).toThrow(
+      /Lark/,
     );
   });
 });

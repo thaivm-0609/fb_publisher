@@ -56,7 +56,7 @@ export async function createSecretStore(config: AppConfig): Promise<SecretStore>
     return new KeytarSecretStore(keytar.default ?? keytar);
   } catch {
     console.warn(
-      "Windows Credential Manager (keytar) is unavailable; Google tokens will not persist across restarts. See docs/google-setup.md.",
+      "Windows Credential Manager (keytar) is unavailable; Lark tokens will not persist across restarts. See docs/lark-setup.md.",
     );
     return new MemorySecretStore();
   }

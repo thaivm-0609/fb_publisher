@@ -8,20 +8,20 @@ afterEach(() => {
   removeDirs(tempDirs);
 });
 
-describe("Google OAuth", () => {
-  it("rejects start when client id is missing", async () => {
+describe("Lark OAuth", () => {
+  it("rejects start when app id is missing", async () => {
     const dataDir = tempDataDir(tempDirs);
     const { app, sqlite } = await createTestApp({
       dataDir,
-      omitGoogleClient: true,
+      omitLarkApp: true,
     });
 
     const response = await app.inject({
       method: "POST",
-      url: "/api/auth/google/start",
+      url: "/api/auth/lark/start",
     });
     expect(response.statusCode).toBe(503);
-    expect(response.json().error.code).toBe("GOOGLE_OAUTH_NOT_CONFIGURED");
+    expect(response.json().error.code).toBe("LARK_OAUTH_NOT_CONFIGURED");
 
     await app.close();
     sqlite.close();
@@ -33,11 +33,11 @@ describe("Google OAuth", () => {
 
     const response = await app.inject({
       method: "POST",
-      url: "/api/auth/google/start",
+      url: "/api/auth/lark/start",
     });
     expect(response.statusCode).toBe(200);
     const url = new URL(response.json().authorizationUrl);
-    expect(url.hostname).toBe("accounts.google.com");
+    expect(url.hostname).toBe("accounts.larksuite.com");
     const state = url.searchParams.get("state");
     expect(state).toBeTruthy();
     const pending = await db.select().from(appSettings);
@@ -53,7 +53,7 @@ describe("Google OAuth", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: "/api/auth/google/callback?code=abc&state=not-a-real-state",
+      url: "/api/auth/lark/callback?code=abc&state=not-a-real-state",
     });
     expect(response.statusCode).toBe(400);
     expect(response.body).toContain("invalid");
@@ -66,33 +66,33 @@ describe("Google OAuth", () => {
     const dataDir = tempDataDir(tempDirs);
     const { app, sqlite, secretStore } = await createTestApp({
       dataDir,
-      googleOAuthAdapters: {
+      larkOAuthAdapters: {
         exchangeCode: async () => ({
-          access_token: "access-from-google",
-          refresh_token: "refresh-from-google",
+          access_token: "access-from-lark",
+          refresh_token: "refresh-from-lark",
           expiry_date: Date.now() + 3600_000,
         }),
         lookupAccountId: async () => "user-123",
       },
     });
 
-    const start = await app.inject({ method: "POST", url: "/api/auth/google/start" });
+    const start = await app.inject({ method: "POST", url: "/api/auth/lark/start" });
     const state = new URL(start.json().authorizationUrl).searchParams.get("state");
 
     const callback = await app.inject({
       method: "GET",
-      url: `/api/auth/google/callback?code=ok-code&state=${state}`,
+      url: `/api/auth/lark/callback?code=ok-code&state=${state}`,
     });
     expect(callback.statusCode).toBe(200);
-    expect(callback.body).not.toContain("access-from-google");
-    expect(callback.body).not.toContain("refresh-from-google");
+    expect(callback.body).not.toContain("access-from-lark");
+    expect(callback.body).not.toContain("refresh-from-lark");
 
-    const stored = await secretStore.getSecret("google-oauth:user-123");
-    expect(stored).toContain("access-from-google");
+    const stored = await secretStore.getSecret("lark-oauth:user-123");
+    expect(stored).toContain("access-from-lark");
 
-    const status = await app.inject({ method: "GET", url: "/api/auth/google/status" });
+    const status = await app.inject({ method: "GET", url: "/api/auth/lark/status" });
     expect(status.json()).toMatchObject({ connected: true, accountId: "user-123" });
-    expect(JSON.stringify(status.json())).not.toContain("access-from-google");
+    expect(JSON.stringify(status.json())).not.toContain("access-from-lark");
 
     await app.close();
     sqlite.close();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseScheduledAt } from "../src/services/google-sheets/date-parse.js";
+import { parseScheduledAt } from "../src/services/spreadsheet/date-parse.js";
 
 describe("parseScheduledAt", () => {
   it("converts Asia/Ho_Chi_Minh wall time to UTC", () => {

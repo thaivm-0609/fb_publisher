@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { ZodError } from "zod";
 import type { AppConfig } from "./config/env.js";
 import type { AppDatabase } from "./database/client.js";
-import { registerGoogleAuthRoutes } from "./routes/auth-google.js";
+import { registerLarkAuthRoutes } from "./routes/auth-lark.js";
 import { registerMetaAuthRoutes } from "./routes/auth-meta.js";
 import { registerHealthRoutes } from "./routes/health.js";
 import { registerPageRoutes } from "./routes/pages.js";
@@ -15,13 +15,13 @@ import { registerSettingsRoutes } from "./routes/settings.js";
 import { registerStatusRoutes } from "./routes/status.js";
 import { registerApiGuard } from "./security/api-guard.js";
 import type { SecretStore } from "./security/secret-store.js";
-import type { GoogleSheetsApi } from "./services/google-sheets/client.js";
 import {
-  createGoogleOAuthService,
-  type GoogleOAuthAdapters,
-  type GoogleOAuthService,
-} from "./services/google-sheets/oauth.js";
-import { SyncService } from "./services/google-sheets/sync-service.js";
+  createLarkOAuthService,
+  type LarkOAuthAdapters,
+  type LarkOAuthService,
+} from "./services/lark/oauth.js";
+import type { SpreadsheetApi } from "./services/spreadsheet/api.js";
+import { SyncService } from "./services/spreadsheet/sync-service.js";
 import {
   MemoryMediaDownloader,
   type MediaDownloader,
@@ -40,9 +40,9 @@ export type BuildAppOptions = {
   startedAt?: number;
   logger?: boolean;
   secretStore: SecretStore;
-  googleSheetsApi: GoogleSheetsApi;
-  googleOAuth?: GoogleOAuthService;
-  googleOAuthAdapters?: GoogleOAuthAdapters;
+  spreadsheetApi: SpreadsheetApi;
+  larkOAuth?: LarkOAuthService;
+  larkOAuthAdapters?: LarkOAuthAdapters;
   metaGraph: MetaGraphClient;
   metaAuth?: MetaAuthService;
   mediaDownloader?: MediaDownloader;
@@ -88,13 +88,13 @@ export async function buildApp(options: BuildAppOptions) {
     });
   });
 
-  const googleOAuth =
-    options.googleOAuth ??
-    createGoogleOAuthService(
+  const larkOAuth =
+    options.larkOAuth ??
+    createLarkOAuthService(
       options.config,
       options.db,
       options.secretStore,
-      options.googleOAuthAdapters,
+      options.larkOAuthAdapters,
     );
 
   const metaAuth =
@@ -103,7 +103,7 @@ export async function buildApp(options: BuildAppOptions) {
 
   const syncService = new SyncService(
     options.db,
-    options.googleSheetsApi,
+    options.spreadsheetApi,
     options.config.DEFAULT_TIMEZONE,
   );
 
@@ -135,17 +135,17 @@ export async function buildApp(options: BuildAppOptions) {
     startedAt,
   });
   await registerStatusRoutes(app, {
-    googleOAuth,
+    larkOAuth,
     metaAuth,
     workers,
     maxLocalLatenessMinutes: options.config.MAX_LOCAL_LATENESS_MINUTES,
   });
-  await registerGoogleAuthRoutes(app, { googleOAuth });
+  await registerLarkAuthRoutes(app, { larkOAuth });
   await registerMetaAuthRoutes(app, { metaAuth });
   await registerSheetRoutes(app, { syncService });
   await registerDashboardRoutes(app, {
     db: options.db,
-    googleOAuth,
+    larkOAuth,
     metaAuth,
   });
   await registerLogRoutes(app, { db: options.db });

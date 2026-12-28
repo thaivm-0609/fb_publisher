@@ -5,7 +5,7 @@ import {
   syncSheetRequestSchema,
   syncRunResultSchema,
 } from "@facebook-publisher/shared";
-import type { SyncService } from "../services/google-sheets/sync-service.js";
+import type { SyncService } from "../services/spreadsheet/sync-service.js";
 
 export async function registerSheetRoutes(
   app: FastifyInstance,

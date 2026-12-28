@@ -15,18 +15,18 @@ Source of truth: [facebook-publisher-architecture.md](../facebook-publisher-arch
 
 **Acceptance:** Backend starts on Windows; `GET http://127.0.0.1:3789/api/health` returns healthy status.
 
-## Milestone 2 — Google Sheets
+## Milestone 2 — Spreadsheet planner (Lark Sheets)
 
 | Step | Task | Status |
 |------|------|--------|
-| 1 | Google OAuth (PKCE, `state`, token trong secret store) | Done |
+| 1 | Lark OAuth (`state`, token trong secret store) | Done |
 | 2 | Parse spreadsheet URL | Done |
 | 3 | Đọc worksheet, validate header/row, timezone | Done |
 | 4 | Upsert posts + `needs_review` khi nguồn đổi sau khi đã gửi Meta | Done |
 | 5 | Ghi cột quản lý theo `post_key` | Done |
 | 6 | Lịch sử `sync_runs` | Done |
 
-**Acceptance:** Connect / import / update một spreadsheet (test có mock Google; máy thật cần OAuth trong `docs/google-setup.md`).
+**Acceptance:** Connect / import / update một Lark spreadsheet (test có mock; máy thật cần OAuth trong `docs/lark-setup.md`). Google Sheets đã được thay bằng Lark (cùng hợp đồng cột A–J).
 
 ## Milestone 3 — Meta integration
 
@@ -60,7 +60,7 @@ Source of truth: [facebook-publisher-architecture.md](../facebook-publisher-arch
 |------|------|--------|
 | 1 | WXT + React (popup + options dashboard) | Done |
 | 2 | Pairing secret (`pairing.txt` + header `X-Pairing-Secret`) | Done |
-| 3 | Dashboard, Sheet, Facebook, Posts, Settings, Logs | Done |
+| 3 | Dashboard, Lark Sheet, Facebook, Posts, Settings, Logs | Done |
 | 4 | Loading / empty / error / disconnected | Done |
 
 **Acceptance:** User operates connect/sync/select Page/publish from the extension. Facebook-side scheduling (M5) is still out of scope.

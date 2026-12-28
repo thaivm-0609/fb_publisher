@@ -2,7 +2,7 @@ import { z } from "zod";
 import { postRecordSchema } from "./posts.js";
 
 export const dashboardResponseSchema = z.object({
-  googleConnected: z.boolean(),
+  larkConnected: z.boolean(),
   metaConnected: z.boolean(),
   pageName: z.string().nullable(),
   lastSyncedAt: z.string().nullable(),

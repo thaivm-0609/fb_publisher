@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, probeHealth, type ConnectionState } from "../../services/backend-api";
 
 type Dash = {
-  googleConnected: boolean;
+  larkConnected: boolean;
   metaConnected: boolean;
   pageName: string | null;
   counts: { pending: number; published: number; failed: number; unknown: number };
@@ -40,7 +40,7 @@ export function Popup() {
       {error && <p className="error-banner">{error}</p>}
       {dash && (
         <p className="muted">
-          Google: {dash.googleConnected ? "OK" : "chưa"} · Facebook:{" "}
+          Lark: {dash.larkConnected ? "OK" : "chưa"} · Facebook:{" "}
           {dash.metaConnected ? dash.pageName ?? "OK" : "chưa"}
           <br />
           Pending {dash.counts.pending} · Đã đăng {dash.counts.published} · Lỗi {dash.counts.failed}

@@ -5,7 +5,7 @@ import { createDb } from "../src/database/client.js";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { resolveMigrationsFolder } from "../src/database/migrations-path.js";
 import { MemorySecretStore } from "../src/security/secret-store.js";
-import { InMemoryGoogleSheetsApi } from "../src/services/google-sheets/client.js";
+import { InMemorySpreadsheetApi } from "../src/services/spreadsheet/memory.js";
 import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 import { removeDirs, tempDataDir } from "./helpers.js";
 
@@ -32,7 +32,7 @@ describe("API pairing", () => {
       db,
       logger: false,
       secretStore: new MemorySecretStore(),
-      googleSheetsApi: new InMemoryGoogleSheetsApi(),
+      spreadsheetApi: new InMemorySpreadsheetApi(),
       metaGraph: new InMemoryMetaGraphClient(),
       pairingSecret: "test-pairing-secret-ok",
     });

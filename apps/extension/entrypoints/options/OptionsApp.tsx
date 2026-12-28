@@ -55,7 +55,7 @@ export function OptionsApp() {
     <div className="wrap">
       <h1>Facebook Publisher</h1>
       <p className="muted">
-        Extension chỉ là bảng điều khiển. Token Google/Facebook không lưu ở đây.
+        Extension chỉ là bảng điều khiển. Token Lark/Facebook không lưu ở đây.
       </p>
       {state === "disconnected" && (
         <div className="error-banner">Backend chưa chạy. Hãy chạy start-backend.bat.</div>
@@ -92,7 +92,7 @@ export function OptionsApp() {
         {(
           [
             ["dashboard", "Tổng quan"],
-            ["sheet", "Google Sheet"],
+            ["sheet", "Lark Sheet"],
             ["facebook", "Facebook"],
             ["posts", "Bài viết"],
             ["settings", "Cài đặt"],
@@ -146,8 +146,8 @@ function DashboardPanel({ dash }: { dash: DashboardResponse }) {
       <h2>Tổng quan</h2>
       <div className="grid">
         <div className="stat">
-          Google
-          <b>{dash.googleConnected ? "Đã nối" : "Chưa"}</b>
+          Lark
+          <b>{dash.larkConnected ? "Đã nối" : "Chưa"}</b>
         </div>
         <div className="stat">
           Facebook
@@ -218,16 +218,16 @@ function SheetPanel({
     }
   }
 
-  async function startGoogle() {
+  async function startLark() {
     setBusy(true);
     onError(null);
     try {
-      const res = await api<{ authorizationUrl: string }>("/api/auth/google/start", {
+      const res = await api<{ authorizationUrl: string }>("/api/auth/lark/start", {
         method: "POST",
         body: "{}",
       });
       await chrome.tabs.create({ url: res.authorizationUrl });
-      setResult("Đã mở Google. Sau khi cấp quyền, bấm Đồng bộ.");
+      setResult("Đã mở Lark. Sau khi cấp quyền, bấm Đồng bộ.");
     } catch (err) {
       onError(err instanceof Error ? err.message : "Lỗi");
     } finally {
@@ -256,13 +256,13 @@ function SheetPanel({
 
   return (
     <div className="card">
-      <h2>Google Sheet</h2>
+      <h2>Lark Sheet</h2>
       <div className="row">
-        <button type="button" disabled={busy} onClick={() => void startGoogle()}>
-          Kết nối Google
+        <button type="button" disabled={busy} onClick={() => void startLark()}>
+          Kết nối Lark
         </button>
       </div>
-      <label>URL spreadsheet</label>
+      <label>URL spreadsheet Lark</label>
       <input value={url} onChange={(e) => setUrl(e.target.value)} />
       <label>Tên tab</label>
       <input value={sheetName} onChange={(e) => setSheetName(e.target.value)} />

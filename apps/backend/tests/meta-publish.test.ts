@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { pages, posts, publishAttempts, sheets } from "../src/database/schema/index.js";
-import { calculateContentHash } from "../src/services/google-sheets/content-hash.js";
+import { calculateContentHash } from "../src/services/spreadsheet/content-hash.js";
 import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 import { utcNow } from "../src/utils/time.js";
 import { createTestApp, removeDirs, tempDataDir } from "./helpers.js";

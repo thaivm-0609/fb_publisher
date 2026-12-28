@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateContentHash } from "../src/services/google-sheets/content-hash.js";
+import { calculateContentHash } from "../src/services/spreadsheet/content-hash.js";
 
 describe("calculateContentHash", () => {
   it("is stable for the same content", () => {

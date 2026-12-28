@@ -1,6 +1,6 @@
 import { AppError } from "../utils/api-error.js";
 import type { SchedulerService } from "../services/scheduler/scheduler-service.js";
-import type { SyncService } from "../services/google-sheets/sync-service.js";
+import type { SyncService } from "../services/spreadsheet/sync-service.js";
 import { PollingWorker, type WorkerStatus } from "./polling-worker.js";
 
 export type WorkerRuntime = {
@@ -26,8 +26,8 @@ export function createWorkerRuntime(input: {
       if (err instanceof AppError) {
         if (
           err.code === "SHEET_NOT_CONFIGURED" ||
-          err.code === "GOOGLE_NOT_CONNECTED" ||
-          err.code === "GOOGLE_OAUTH_NOT_CONFIGURED"
+          err.code === "LARK_NOT_CONNECTED" ||
+          err.code === "LARK_OAUTH_NOT_CONFIGURED"
         ) {
           return;
         }

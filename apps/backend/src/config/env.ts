@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   DEFAULT_API_HOST,
   DEFAULT_API_PORT,
+  DEFAULT_LARK_ACCOUNTS_BASE,
+  DEFAULT_LARK_OPEN_API_BASE,
   DEFAULT_META_GRAPH_API_VERSION,
   DEFAULT_TIMEZONE,
 } from "@facebook-publisher/shared";
@@ -30,9 +32,11 @@ const envSchema = z.object({
   DEFAULT_TIMEZONE: z.string().min(1).default(DEFAULT_TIMEZONE),
   LOCAL_PAIRING_SECRET: z.string().min(16).optional(),
   EXTENSION_ORIGINS: z.string().optional(),
-  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
-  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  LARK_APP_ID: z.string().min(1).optional(),
+  LARK_APP_SECRET: z.string().min(1).optional(),
+  LARK_REDIRECT_URI: z.string().url().optional(),
+  LARK_OPEN_API_BASE: z.string().url().default(DEFAULT_LARK_OPEN_API_BASE),
+  LARK_ACCOUNTS_BASE: z.string().url().default(DEFAULT_LARK_ACCOUNTS_BASE),
   META_APP_ID: z.string().min(1).optional(),
   META_APP_SECRET: z.string().min(1).optional(),
   META_REDIRECT_URI: z.string().url().optional(),
@@ -49,7 +53,7 @@ const envSchema = z.object({
 export type AppConfig = z.infer<typeof envSchema> & {
   databasePath: string;
   logsDir: string;
-  googleRedirectUri: string;
+  larkRedirectUri: string;
   metaRedirectUri: string;
 };
 
@@ -59,9 +63,9 @@ export function loadConfig(
   const parsed = envSchema.parse(env);
   const databasePath = path.join(parsed.DATA_DIR, "app.db");
   const logsDir = path.join(parsed.DATA_DIR, "logs");
-  const googleRedirectUri =
-    parsed.GOOGLE_REDIRECT_URI ??
-    `http://${parsed.HOST}:${parsed.PORT}/api/auth/google/callback`;
+  const larkRedirectUri =
+    parsed.LARK_REDIRECT_URI ??
+    `http://${parsed.HOST}:${parsed.PORT}/api/auth/lark/callback`;
   const metaRedirectUri =
     parsed.META_REDIRECT_URI ??
     `http://${parsed.HOST}:${parsed.PORT}/api/auth/meta/callback`;
@@ -69,7 +73,7 @@ export function loadConfig(
     ...parsed,
     databasePath,
     logsDir,
-    googleRedirectUri,
+    larkRedirectUri,
     metaRedirectUri,
   };
 }

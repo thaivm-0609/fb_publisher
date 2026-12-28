@@ -48,11 +48,11 @@ export const syncRunResultSchema = z.object({
 
 export type SyncRunResult = z.infer<typeof syncRunResultSchema>;
 
-export const googleAuthStartResponseSchema = z.object({
+export const larkAuthStartResponseSchema = z.object({
   authorizationUrl: z.string().url(),
 });
 
-export const googleAuthStatusSchema = z.object({
+export const larkAuthStatusSchema = z.object({
   connected: z.boolean(),
   accountId: z.string().nullable(),
   expiresAt: z.string().nullable(),

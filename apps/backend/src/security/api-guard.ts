@@ -7,7 +7,7 @@ const PAIRING_HEADER = "x-pairing-secret";
 
 const OPEN_PATHS = new Set([
   "/api/health",
-  "/api/auth/google/callback",
+  "/api/auth/lark/callback",
   "/api/auth/meta/callback",
 ]);
 

@@ -8,8 +8,8 @@ import { loadConfig } from "../src/config/env.js";
 import { createDb, type AppDatabase } from "../src/database/client.js";
 import { resolveMigrationsFolder } from "../src/database/migrations-path.js";
 import { MemorySecretStore } from "../src/security/secret-store.js";
-import { InMemoryGoogleSheetsApi } from "../src/services/google-sheets/client.js";
-import type { GoogleOAuthAdapters } from "../src/services/google-sheets/oauth.js";
+import type { LarkOAuthAdapters } from "../src/services/lark/oauth.js";
+import { InMemorySpreadsheetApi } from "../src/services/spreadsheet/memory.js";
 import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 
 export const HEADER_ROW = [...SHEET_HEADERS];
@@ -28,10 +28,10 @@ export function removeDirs(bucket: string[]): void {
 
 export async function createTestApp(options?: {
   dataDir: string;
-  omitGoogleClient?: boolean;
+  omitLarkApp?: boolean;
   omitMetaApp?: boolean;
-  googleOAuthAdapters?: GoogleOAuthAdapters;
-  sheetsApi?: InMemoryGoogleSheetsApi;
+  larkOAuthAdapters?: LarkOAuthAdapters;
+  sheetsApi?: InMemorySpreadsheetApi;
   metaGraph?: InMemoryMetaGraphClient;
 }) {
   const env: NodeJS.ProcessEnv = {
@@ -39,9 +39,9 @@ export async function createTestApp(options?: {
     DATA_DIR: options?.dataDir,
     LOG_LEVEL: "silent",
   };
-  if (!options?.omitGoogleClient) {
-    env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
-    env.GOOGLE_CLIENT_SECRET = "test-secret";
+  if (!options?.omitLarkApp) {
+    env.LARK_APP_ID = "cli_test_app_id";
+    env.LARK_APP_SECRET = "test-lark-secret";
   }
   if (!options?.omitMetaApp) {
     env.META_APP_ID = "1234567890";
@@ -51,7 +51,7 @@ export async function createTestApp(options?: {
   const { sqlite, db } = createDb(config.databasePath);
   migrate(db, { migrationsFolder: resolveMigrationsFolder() });
   const secretStore = new MemorySecretStore();
-  const sheetsApi = options?.sheetsApi ?? new InMemoryGoogleSheetsApi();
+  const sheetsApi = options?.sheetsApi ?? new InMemorySpreadsheetApi();
   const metaGraph = options?.metaGraph ?? new InMemoryMetaGraphClient();
 
   const { app, scheduler, publisher } = await buildApp({
@@ -60,8 +60,8 @@ export async function createTestApp(options?: {
     db,
     logger: false,
     secretStore,
-    googleSheetsApi: sheetsApi,
-    googleOAuthAdapters: options?.googleOAuthAdapters,
+    spreadsheetApi: sheetsApi,
+    larkOAuthAdapters: options?.larkOAuthAdapters,
     metaGraph,
   });
 

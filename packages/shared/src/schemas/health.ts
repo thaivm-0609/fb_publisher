@@ -19,7 +19,7 @@ export const workerStatusSchema = z.object({
 });
 
 export const statusResponseSchema = z.object({
-  googleConnected: z.boolean(),
+  larkConnected: z.boolean(),
   metaConnected: z.boolean(),
   pageSelected: z.boolean(),
   scheduler: workerStatusSchema,

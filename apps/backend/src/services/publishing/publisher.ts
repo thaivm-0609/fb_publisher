@@ -5,7 +5,7 @@ import type { AppDatabase } from "../../database/client.js";
 import { posts, publishAttempts } from "../../database/schema/index.js";
 import { AppError } from "../../utils/api-error.js";
 import { utcNow } from "../../utils/time.js";
-import type { SyncService } from "../google-sheets/sync-service.js";
+import type { SyncService } from "../spreadsheet/sync-service.js";
 import type { MediaDownloader } from "../media/downloader.js";
 import type { MetaGraphClient } from "../meta/client.js";
 import { classifyPublishError } from "../meta/errors.js";

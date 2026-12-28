@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { posts } from "../src/database/schema/index.js";
-import { InMemoryGoogleSheetsApi } from "../src/services/google-sheets/client.js";
+import { InMemorySpreadsheetApi } from "../src/services/spreadsheet/memory.js";
 import { createTestApp, removeDirs, sampleGrid, tempDataDir } from "./helpers.js";
 
 const tempDirs: string[] = [];
-const SPREADSHEET_ID = "1AbCdefGhIJkLmnopQRstuVWxyz0123456789";
+const SPREADSHEET_ID = "shtcnAbCdEfGhIjKlMnOp";
 const TAB = "Content Calendar";
 
 afterEach(() => {
@@ -34,10 +34,10 @@ function dataRow(overrides: {
   ];
 }
 
-describe("Google Sheets connect and sync", () => {
+describe("Lark Sheets connect and sync", () => {
   it("connects, imports posts, and writes managed status columns", async () => {
     const dataDir = tempDataDir(tempDirs);
-    const sheetsApi = new InMemoryGoogleSheetsApi();
+    const sheetsApi = new InMemorySpreadsheetApi();
     sheetsApi.seed(
       SPREADSHEET_ID,
       "Test Sheet",
@@ -54,7 +54,7 @@ describe("Google Sheets connect and sync", () => {
       method: "POST",
       url: "/api/sheets/connect",
       payload: {
-        spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`,
+        spreadsheetUrl: `https://company.larksuite.com/sheets/${SPREADSHEET_ID}`,
         sheetName: TAB,
         timezone: "Asia/Ho_Chi_Minh",
       },
@@ -88,7 +88,7 @@ describe("Google Sheets connect and sync", () => {
 
   it("rejects duplicate post_key values", async () => {
     const dataDir = tempDataDir(tempDirs);
-    const sheetsApi = new InMemoryGoogleSheetsApi();
+    const sheetsApi = new InMemorySpreadsheetApi();
     sheetsApi.seed(
       SPREADSHEET_ID,
       "Test Sheet",
@@ -118,7 +118,7 @@ describe("Google Sheets connect and sync", () => {
 
   it("flags needs_review when published content changes in the Sheet", async () => {
     const dataDir = tempDataDir(tempDirs);
-    const sheetsApi = new InMemoryGoogleSheetsApi();
+    const sheetsApi = new InMemorySpreadsheetApi();
     sheetsApi.seed(
       SPREADSHEET_ID,
       "Test Sheet",
@@ -163,7 +163,7 @@ describe("Google Sheets connect and sync", () => {
 
   it("updates pending posts when the Sheet content changes", async () => {
     const dataDir = tempDataDir(tempDirs);
-    const sheetsApi = new InMemoryGoogleSheetsApi();
+    const sheetsApi = new InMemorySpreadsheetApi();
     sheetsApi.seed(
       SPREADSHEET_ID,
       "Test Sheet",

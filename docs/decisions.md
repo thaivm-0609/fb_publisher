@@ -4,7 +4,7 @@
 
 **Context:** Extension and backend share types and Zod schemas.
 
-**Decision:** Use pnpm workspaces with `packages/shared`, `apps/backend`, and (later) `apps/extension`.
+**Decision:** Use pnpm workspaces with `packages/shared`, `apps/backend`, and `apps/extension`.
 
 ## ADR-002: SQLite driver for Drizzle
 
@@ -24,9 +24,9 @@
 
 **Decision:** Validate environment with Zod at startup; defaults: host `127.0.0.1`, port `3789`, timezone `Asia/Ho_Chi_Minh`, log level `info`.
 
-## ADR-007: Google OAuth and token storage
+## ADR-007: Lark OAuth and token storage
 
-**Decision:** Authorization Code + PKCE; loopback `http://127.0.0.1:<port>/api/auth/google/callback`; one-time `state` in `app_settings` (10 minutes). Token JSON is stored via `keytar` (Windows Credential Manager). SQLite `oauth_tokens` stores only `token_ref` and metadata. Tests inject a token exchanger and an in-memory Sheets client.
+**Decision:** Replaced Google Sheets with Lark Sheets as the planner. Authorization Code + `state`; loopback `http://127.0.0.1:<port>/api/auth/lark/callback`; App ID/Secret in `.env`. Token JSON is stored via `keytar`. SQLite `oauth_tokens` uses provider `lark`. Tests inject a token exchanger and an in-memory spreadsheet client. Feishu uses `LARK_OPEN_API_BASE` / `LARK_ACCOUNTS_BASE`.
 
 ## ADR-008: Sheet sync write-back
 
@@ -42,7 +42,7 @@
 
 ## ADR-011: Extension pairing and CORS
 
-**Decision:** Health and OAuth callbacks stay unauthenticated. All other `/api` routes require `X-Pairing-Secret`. The secret is generated into `%LOCALAPPDATA%\FacebookPublisher\pairing.txt` (or `LOCAL_PAIRING_SECRET`). Development allows any `chrome-extension://` origin; production must set `EXTENSION_ORIGINS`. The extension stores only backend URL + pairing secret, never Google/Meta tokens.
+**Decision:** Health and OAuth callbacks stay unauthenticated. All other `/api` routes require `X-Pairing-Secret`. The secret is generated into `%LOCALAPPDATA%\FacebookPublisher\pairing.txt` (or `LOCAL_PAIRING_SECRET`). Development allows any `chrome-extension://` origin; production must set `EXTENSION_ORIGINS`. The extension stores only backend URL + pairing secret, never Lark/Meta tokens.
 
 ## ADR-006: Drizzle schema layout
 

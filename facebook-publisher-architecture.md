@@ -7,15 +7,15 @@
 **User interface:** Chrome Extension (Manifest V3)\
 **Local runtime:** Node.js + TypeScript\
 **Database:** SQLite\
-**Integrations:** Google Sheets API + Meta Graph API\
-**Initial scope:** One Facebook Page, one Google Spreadsheet, text and
+**Integrations:** Lark Sheets API + Meta Graph API\
+**Initial scope:** One Facebook Page, one Lark Spreadsheet, text and
 single-image posts
 
 ------------------------------------------------------------------------
 
 ## 1. Project objective
 
-Build a tool that reads scheduled social posts from a Google Sheet and
+Build a tool that reads scheduled social posts from a Lark Sheet and
 publishes them to one Facebook Page automatically.
 
 The user should be able to:
@@ -48,7 +48,7 @@ Cursor should follow these principles throughout implementation:
 
 -   Use TypeScript across the extension and backend.
 -   Use a monorepo with shared types and validation schemas.
--   Keep all Google and Meta API calls in the backend. The extension
+-   Keep all Lark and Meta API calls in the backend. The extension
     must never contain access tokens or call these APIs directly.
 -   Keep the backend independent of Chrome. Closing Chrome must not stop
     scheduling or publishing.
@@ -263,7 +263,7 @@ facebook-publisher/
 │       └── package.json
 ├── docs/
 │   ├── architecture.md
-│   ├── google-setup.md
+│   ├── lark-setup.md
 │   ├── meta-setup.md
 │   └── troubleshooting.md
 ├── .env.example
@@ -625,9 +625,9 @@ All routes are under `/api`.
   GET                     `/status`                 Integration and worker
                                                     status
 
-  POST                    `/auth/google/start`      Start Google OAuth
+  POST                    `/auth/lark/start`        Start Lark OAuth
 
-  GET                     `/auth/google/callback`   Google OAuth callback
+  GET                     `/auth/lark/callback`     Lark OAuth callback
 
   POST                    `/auth/meta/start`        Start Meta OAuth
 

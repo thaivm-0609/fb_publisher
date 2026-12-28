@@ -3,19 +3,19 @@ import type { FastifyInstance } from "fastify";
 import { dashboardResponseSchema, postRecordSchema } from "@facebook-publisher/shared";
 import type { AppDatabase } from "../database/client.js";
 import { posts, publishAttempts, sheets } from "../database/schema/index.js";
-import type { GoogleOAuthService } from "../services/google-sheets/oauth.js";
+import type { LarkOAuthService } from "../services/lark/oauth.js";
 import type { MetaAuthService } from "../services/meta/oauth.js";
 
 export async function registerDashboardRoutes(
   app: FastifyInstance,
   deps: {
     db: AppDatabase;
-    googleOAuth: GoogleOAuthService;
+    larkOAuth: LarkOAuthService;
     metaAuth: MetaAuthService;
   },
 ): Promise<void> {
   app.get("/api/dashboard", async (_request, reply) => {
-    const google = await deps.googleOAuth.getStatus();
+    const lark = await deps.larkOAuth.getStatus();
     const meta = await deps.metaAuth.getStatus();
     const page = await deps.metaAuth.getSelectedPage();
     const allPosts = await deps.db.select().from(posts);
@@ -43,7 +43,7 @@ export async function registerDashboardRoutes(
 
     return reply.send(
       dashboardResponseSchema.parse({
-        googleConnected: google.connected,
+        larkConnected: lark.connected,
         metaConnected: meta.connected,
         pageName: page?.pageName ?? null,
         lastSyncedAt,

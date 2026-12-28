@@ -9,11 +9,11 @@ import type { AppDatabase } from "../../database/client.js";
 import { posts, sheets, syncRuns } from "../../database/schema/index.js";
 import { AppError } from "../../utils/api-error.js";
 import { utcNow } from "../../utils/time.js";
-import type { GoogleSheetsApi } from "./client.js";
+import { parseSpreadsheetUrl } from "../lark/url.js";
+import type { SpreadsheetApi } from "./api.js";
 import { calculateContentHash } from "./content-hash.js";
 import { assertValidTimezone } from "./date-parse.js";
 import { parseDataRow, validateHeaders, type RowParseError } from "./row-parser.js";
-import { parseSpreadsheetUrl } from "./url.js";
 
 type SheetRow = typeof sheets.$inferSelect;
 
@@ -22,7 +22,7 @@ const LOCKED = new Set<string>(POST_STATUSES_LOCKED_FOR_CONTENT_CHANGE);
 export class SyncService {
   constructor(
     private readonly db: AppDatabase,
-    private readonly sheetsApi: GoogleSheetsApi,
+    private readonly sheetsApi: SpreadsheetApi,
     private readonly defaultTimezone: string = DEFAULT_TIMEZONE,
   ) {}
 

@@ -7,8 +7,8 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { resolveMigrationsFolder } from "./database/migrations-path.js";
 import { pairingFilePath, resolvePairingSecret } from "./security/pairing.js";
 import { createSecretStore } from "./security/secret-store.js";
-import { LiveGoogleSheetsApi } from "./services/google-sheets/client.js";
-import { createGoogleOAuthService } from "./services/google-sheets/oauth.js";
+import { LiveLarkSheetsApi } from "./services/lark/client.js";
+import { createLarkOAuthService } from "./services/lark/oauth.js";
 import { LiveMediaDownloader } from "./services/media/downloader.js";
 import { LiveMetaGraphClient } from "./services/meta/client.js";
 import { createMetaAuthService } from "./services/meta/oauth.js";
@@ -22,8 +22,11 @@ async function main(): Promise<void> {
   migrate(db, { migrationsFolder: resolveMigrationsFolder() });
 
   const secretStore = await createSecretStore(config);
-  const googleOAuth = createGoogleOAuthService(config, db, secretStore);
-  const googleSheetsApi = new LiveGoogleSheetsApi(() => googleOAuth.getAccessToken());
+  const larkOAuth = createLarkOAuthService(config, db, secretStore);
+  const spreadsheetApi = new LiveLarkSheetsApi(
+    () => larkOAuth.getAccessToken(),
+    config.LARK_OPEN_API_BASE.replace(/\/$/, ""),
+  );
   const metaGraph = new LiveMetaGraphClient({
     appId: config.META_APP_ID ?? "",
     appSecret: config.META_APP_SECRET ?? "",
@@ -40,8 +43,8 @@ async function main(): Promise<void> {
     db,
     startedAt,
     secretStore,
-    googleOAuth,
-    googleSheetsApi,
+    larkOAuth,
+    spreadsheetApi,
     metaGraph,
     metaAuth,
     mediaDownloader: new LiveMediaDownloader(),
