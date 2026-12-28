@@ -24,7 +24,8 @@ Không cần biết lập trình. Làm lần lượt theo số thứ tự, **kh�
 
 1. Vào [https://nodejs.org](https://nodejs.org), tải bản **LTS**.
 2. Cài đặt (Next đến hết), rồi **khởi động lại máy**.
-3. Mở Command Prompt, gõ `node -v`. Thấy `v20…` hoặc `v22…` là được.
+3. Mở Command Prompt, gõ `node -v`. Thấy `v20…`, `v22…`, `v24…` hoặc `v26…` là được (bản **LTS** khuyến nghị).
+4. **Node 25 trở lên** (ví dụ `v26.15.1`) **không kèm `corepack`** — bình thường. `install.bat` sẽ tự cài `corepack` hoặc `pnpm` qua `npm`.
 
 ---
 
@@ -149,6 +150,7 @@ Không cần cài lại Node hay `install.bat`, trừ khi cập nhật dự án.
 | Hiện tượng | Việc nên làm |
 |------------|----------------|
 | `install.bat` in hàng loạt `'cho'`, `'ho'`, `'pnpm' is not recognized` (thường **Windows 11**) | `cmd.exe` đọc file `.bat` **sai khi file chỉ có xuống dòng kiểu Linux (LF)** — hay gặp sau khi copy từ Git/ZIP hoặc sửa bằng editor mặc định LF. **Cách 1:** cập nhật bản mới (file `install.bat` chỉ gọi `install.ps1`; logic nằm trong `.ps1`). **Cách 2:** trong thư mục `fb_publisher`, chuột phải `install.ps1` → **Run with PowerShell** (hoặc `powershell -ExecutionPolicy Bypass -File install.ps1`). **Cách 3:** tải lại repo có `.gitattributes` để `.bat` luôn là CRLF. |
+| `corepack is not recognized` (Node `v26…`, `v25…`) | Cập nhật code mới (`scripts/ensure-pnpm.ps1`) rồi chạy lại `install.bat`. Hoặc một lần: `npm install -g pnpm@9.15.0` trong Command Prompt, sau đó `install.bat`. |
 | `install.bat` không thấy Node.js | Cài Node LTS, khởi động lại máy, chạy lại. |
 | Cửa sổ đen tắt ngay | Chạy lại; đọc dòng đỏ. Thường chưa `install.bat`. |
 | Không mở được `/api/health` | Chưa chạy / đã đóng `start-backend.bat`. |
@@ -183,7 +185,7 @@ Gồm `app.db`, `logs`, `pairing.txt`. Không xóa trừ khi được hướng d
 
 ## Dành cho người cài hộ (kỹ thuật)
 
-Node.js 20+, pnpm 9 (Corepack).
+Node.js 20+ (LTS khuyến nghị), pnpm 9.15.0. Node 25+: `npm install -g corepack` hoặc `npm install -g pnpm@9.15.0` nếu cài tay.
 
 ```bat
 corepack enable

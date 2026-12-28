@@ -1,13 +1,12 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
+. (Join-Path $PSScriptRoot "scripts\ensure-pnpm.ps1")
 
-$env:PATH = @(
-    "$env:ProgramFiles\nodejs",
-    ${env:ProgramFiles(x86)} + "\nodejs",
-    "$env:APPDATA\npm",
-    "$env:LOCALAPPDATA\pnpm",
-    $env:PATH
-) -join ";"
+if (-not (Test-PnpmReady)) {
+    Write-Host "Chua co pnpm. Hay chay install.bat truoc."
+    exit 1
+}
+Refresh-NodeToolPath
 
 Write-Host "Dang bien dich tien ich Chrome..."
 pnpm --filter @facebook-publisher/shared build

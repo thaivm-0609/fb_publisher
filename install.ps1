@@ -1,14 +1,7 @@
 # Facebook Publisher - cai dat (PowerShell; on dinh tren Windows 11)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-
-$env:PATH = @(
-    "$env:ProgramFiles\nodejs",
-    ${env:ProgramFiles(x86)} + "\nodejs",
-    "$env:APPDATA\npm",
-    "$env:LOCALAPPDATA\pnpm",
-    $env:PATH
-) -join ";"
+. (Join-Path $PSScriptRoot "scripts\ensure-pnpm.ps1")
 
 Write-Host "========================================"
 Write-Host " Facebook Publisher - Cai dat lan dau"
@@ -23,17 +16,11 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-$corepack = Join-Path $env:ProgramFiles "nodejs\corepack.cmd"
-if (-not (Test-Path $corepack)) { $corepack = "corepack" }
+$nodeVer = node -v 2>$null
+Write-Host "Phat hien Node.js $nodeVer"
+Write-Host ""
 
-Write-Host "Dang bat pnpm (trinh quan ly goi)..."
-& $corepack enable
-if ($LASTEXITCODE -ne 0) { throw "corepack enable failed" }
-& $corepack prepare pnpm@9.15.0 --activate
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Loi khi kich hoat pnpm. Hay khoi dong lai may roi chay lai."
-    exit 1
-}
+Ensure-Pnpm
 
 Write-Host ""
 Write-Host "Dang tai thu vien (co the mat 1-3 phut)..."
