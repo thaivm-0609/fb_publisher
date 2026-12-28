@@ -26,7 +26,17 @@ Write-Host ""
 Write-Host "Dang tai thu vien (co the mat 1-3 phut)..."
 pnpm install
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Cai dat that bai. Kiem tra mang Internet roi thu lai."
+    Write-Host ""
+    Write-Host "Cai dat that bai."
+    $major = 0
+    if ($n = node -p "parseInt(process.versions.node.split('.')[0],10)" 2>$null) { $major = [int]$n }
+    if ($major -ge 25) {
+        Write-Host "Node $major thuong can goi better-sqlite3 moi (co ban build san cho Windows)."
+        Write-Host "Hay cap nhat code moi nhat roi chay lai install.bat."
+        Write-Host "Hoac cai Node.js LTS v22/v24 tu https://nodejs.org (khong can Visual Studio)."
+    }
+    Write-Host "Neu van thay node-gyp / Visual Studio: cap nhat code, hoac cai"
+    Write-Host "  Build Tools for Visual Studio -> Desktop development with C++"
     exit 1
 }
 

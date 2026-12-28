@@ -1,6 +1,8 @@
 import fs from "node:fs";
-import "dotenv/config";
+import { loadProjectEnv } from "./config/load-env.js";
 import { loadConfig } from "./config/env.js";
+
+loadProjectEnv();
 import { buildApp } from "./app.js";
 import { createDb } from "./database/client.js";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";

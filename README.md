@@ -88,8 +88,8 @@ Tóm tắt:
 
    `http://127.0.0.1:3789/api/auth/lark/callback`
 
-2. Copy App ID / App Secret vào file `.env` ở thư mục gốc (xem `.env.example`). Khởi động lại `start-backend.bat`.
-3. Dashboard → tab **Lark Sheet** → **Kết nối Lark** → cấp quyền trên trình duyệt.
+2. Copy App ID / App Secret vào file `.env` ở thư mục gốc `fb_publisher` (xem `.env.example`). **Khởi động lại** `start-backend.bat` (Ctrl+C rồi mở lại).
+3. Dashboard → tab **Lark Sheet** → **Kết nối Lark** → đăng nhập và cấp quyền trên trình duyệt. Popup chỉ hiện **Lark: OK** sau bước này (khai báo `.env` một mình **chưa** đủ).
 4. Dán URL spreadsheet dạng `https://….larksuite.com/sheets/…` (không dùng URL `/wiki/…`).
 5. Tab mặc định `Content Calendar` → **Kết nối / kiểm tra Sheet** → **Đồng bộ ngay**.
 
@@ -104,7 +104,7 @@ Chi tiết: [docs/meta-setup.md](./docs/meta-setup.md).
    `http://127.0.0.1:3789/api/auth/meta/callback`
 
 2. Điền `META_APP_ID` / `META_APP_SECRET` vào `.env`, khởi động lại backend.
-3. Dashboard → tab **Facebook** → kết nối → chọn **một** Page.
+3. Dashboard → tab **Facebook** → **Kết nối / cấp lại quyền Facebook** → chọn **một** Page.
 
 App Development mode chỉ đăng được Page mà admin/tester của app quản lý.
 
@@ -151,13 +151,15 @@ Không cần cài lại Node hay `install.bat`, trừ khi cập nhật dự án.
 |------------|----------------|
 | `install.bat` in hàng loạt `'cho'`, `'ho'`, `'pnpm' is not recognized` (thường **Windows 11**) | `cmd.exe` đọc file `.bat` **sai khi file chỉ có xuống dòng kiểu Linux (LF)** — hay gặp sau khi copy từ Git/ZIP hoặc sửa bằng editor mặc định LF. **Cách 1:** cập nhật bản mới (file `install.bat` chỉ gọi `install.ps1`; logic nằm trong `.ps1`). **Cách 2:** trong thư mục `fb_publisher`, chuột phải `install.ps1` → **Run with PowerShell** (hoặc `powershell -ExecutionPolicy Bypass -File install.ps1`). **Cách 3:** tải lại repo có `.gitattributes` để `.bat` luôn là CRLF. |
 | `corepack is not recognized` (Node `v26…`, `v25…`) | Cập nhật code mới (`scripts/ensure-pnpm.ps1`) rồi chạy lại `install.bat`. Hoặc một lần: `npm install -g pnpm@9.15.0` trong Command Prompt, sau đó `install.bat`. |
+| `node-gyp` / `Could not find any Visual Studio` khi `pnpm install` | Gói SQLite cũ không có bản build sẵn cho Node 26 → bị buộc biên dịch C++. **Cập nhật code mới** (đã nâng `better-sqlite3` 12+) rồi chạy lại `install.bat`, hoặc cài **Node.js LTS v22/v24** thay vì v26. Cách cuối: cài [Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) với workload **Desktop development with C++**. |
 | `install.bat` không thấy Node.js | Cài Node LTS, khởi động lại máy, chạy lại. |
 | Cửa sổ đen tắt ngay | Chạy lại; đọc dòng đỏ. Thường chưa `install.bat`. |
 | Không mở được `/api/health` | Chưa chạy / đã đóng `start-backend.bat`. |
 | Cổng 3789 đang dùng | Đã có backend khác. Dùng cửa sổ đó hoặc tắt rồi chạy mới. |
 | Extension: backend chưa chạy | Chạy `start-backend.bat`, bấm Làm mới. |
 | Extension: cần mã pairing | Dán nội dung `pairing.txt` trong `%LOCALAPPDATA%\FacebookPublisher\`. |
-| Lark báo chưa cấu hình | Thiếu `LARK_APP_ID` / `LARK_APP_SECRET` trong `.env`. |
+| Popup: **Lark/Facebook: chưa** nhưng backend OK | Bình thường nếu chưa bấm đăng nhập OAuth trên dashboard. `.env` ≠ đã kết nối tài khoản. |
+| Lark báo chưa cấu hình / `LARK_OAUTH_NOT_CONFIGURED` | Thiếu key trong `.env` đúng thư mục gốc, hoặc chưa restart backend sau khi sửa `.env`. |
 | URL Sheet không nhận | Phải là `/sheets/…` trên larksuite.com hoặc feishu.cn, không phải Google hay Wiki. |
 | Facebook không đăng được | App Development: chỉ Page của admin/tester. Ảnh phải HTTPS công khai. |
 

@@ -40,10 +40,18 @@ export function Popup() {
       {error && <p className="error-banner">{error}</p>}
       {dash && (
         <p className="muted">
-          Lark: {dash.larkConnected ? "OK" : "chưa"} · Facebook:{" "}
-          {dash.metaConnected ? dash.pageName ?? "OK" : "chưa"}
+          Lark: {dash.larkConnected ? "OK" : "chưa đăng nhập"} · Facebook:{" "}
+          {dash.metaConnected ? dash.pageName ?? "OK" : "chưa đăng nhập"}
           <br />
           Pending {dash.counts.pending} · Đã đăng {dash.counts.published} · Lỗi {dash.counts.failed}
+          {!dash.larkConnected || !dash.metaConnected ? (
+            <>
+              <br />
+              <span>
+                File .env chỉ khai báo App ID/Secret. Bấm Mở dashboard → đăng nhập Lark/Facebook.
+              </span>
+            </>
+          ) : null}
         </p>
       )}
       <div className="row">
