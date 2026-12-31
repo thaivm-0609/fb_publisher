@@ -54,6 +54,105 @@ function todayLocalDate(): string {
   }).format(new Date());
 }
 
+function formatPostSchedule(value: string): { time: string; date: string } {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return { time: value, date: "" };
+  }
+  return {
+    time: new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(date),
+    date: new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      weekday: "long",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(date),
+  };
+}
+
+const POST_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "pending", label: "Pending" },
+  { id: "scheduled_on_facebook", label: "Scheduled" },
+  { id: "published", label: "Published" },
+  { id: "failed", label: "Fail" },
+  { id: "review", label: "Review" },
+] as const;
+
+function larkStatusLabel(status: string): string {
+  if (status === "published") {
+    return "Published";
+  }
+  if (status === "pending") {
+    return "Pending";
+  }
+  if (status === "scheduled_on_facebook" || status === "submitting") {
+    return "Scheduled";
+  }
+  if (status === "failed") {
+    return "Fail";
+  }
+  if (status === "needs_review" || status === "unknown") {
+    return "Review";
+  }
+  return status;
+}
+
+type SyncFailRow = {
+  key: string;
+  postKey: string;
+  title: string | null;
+  lastError: string;
+};
+
+function parseSyncFailRows(errorMessage: string | null | undefined): SyncFailRow[] {
+  if (!errorMessage) {
+    return [];
+  }
+  const lines = errorMessage
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const details =
+    lines[0] && /^\d+ row\(s\) failed validation\.?$/.test(lines[0]) ? lines.slice(1) : lines;
+  return details.map((line, index) => {
+    const match = line.match(/^Row (\d+)(?: \([^)]+\))?: (.*)$/);
+    const pageMatch = line.match(/Page '([^']+)'/);
+    return {
+      key: `sync-fail-${match?.[1] ?? index}`,
+      postKey: match ? `Row ${match[1]}` : "—",
+      title: pageMatch?.[1] ?? null,
+      lastError: match?.[2] ?? line,
+    };
+  });
+}
+
+function larkStatusClass(status: string): string {
+  const label = larkStatusLabel(status);
+  if (label === "Published") {
+    return "status-tag status-published";
+  }
+  if (label === "Pending") {
+    return "status-tag status-pending";
+  }
+  if (label === "Done content") {
+    return "status-tag status-done";
+  }
+  if (label === "Scheduled") {
+    return "status-tag status-scheduled";
+  }
+  if (label === "Fail") {
+    return "status-tag status-fail";
+  }
+  return "status-tag";
+}
+
 export function OptionsApp() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [state, setState] = useState<ConnectionState>("disconnected");
@@ -478,6 +577,7 @@ function FacebookPanel({
 function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
   const [filter, setFilter] = useState("all");
   const [posts, setPosts] = useState<PostRecord[]>([]);
+  const [syncFails, setSyncFails] = useState<SyncFailRow[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
@@ -485,7 +585,13 @@ function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
     onError(null);
     try {
       const q = filter === "all" ? "" : `?status=${encodeURIComponent(filter)}`;
-      setPosts(await api<PostRecord[]>(`/api/posts${q}`));
+      const includeSyncFails = filter === "all" || filter === "failed";
+      const [list, dash] = await Promise.all([
+        api<PostRecord[]>(`/api/posts${q}`),
+        includeSyncFails ? api<DashboardResponse>("/api/dashboard") : Promise.resolve(null),
+      ]);
+      setPosts(list);
+      setSyncFails(includeSyncFails ? parseSyncFailRows(dash?.lastSync?.errorMessage) : []);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Lỗi");
     } finally {
@@ -506,74 +612,114 @@ function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
     }
   }
 
+  const showErrorColumn =
+    filter === "failed" ||
+    syncFails.length > 0 ||
+    posts.some((p) => Boolean(p.lastError) || p.status === "failed");
+  const tableColSpan = showErrorColumn ? 9 : 8;
+  const isEmpty = posts.length === 0 && syncFails.length === 0;
+
   return (
     <div className="card">
       <h2>Bài viết</h2>
       <div className="row">
-        {["all", "pending", "scheduled_on_facebook", "published", "failed", "review"].map((f) => (
+        {POST_FILTERS.map((item) => (
           <button
-            key={f}
-            className={filter === f ? "" : "secondary"}
+            key={item.id}
+            className={filter === item.id ? "" : "secondary"}
             type="button"
-            onClick={() => setFilter(f)}
+            onClick={() => setFilter(item.id)}
           >
-            {f}
+            {item.label}
           </button>
         ))}
       </div>
       {loading && <p className="muted">Đang tải…</p>}
-      {!loading && posts.length === 0 && <p className="muted">Không có bài.</p>}
-      {posts.length > 0 && (
+      <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Giờ (UTC)</th>
-              <th>Tiêu đề</th>
-              <th>Nội dung</th>
-              <th>Media</th>
-              <th>Mode</th>
+              <th>Content ID</th>
+              <th>Text</th>
+              <th>Page Name</th>
+              <th>Media File</th>
+              <th>Publish At</th>
               <th>Status</th>
-              <th>Lỗi</th>
+              <th>Mode</th>
+              {showErrorColumn && <th>Errors</th>}
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {posts.map((p) => (
-              <tr key={p.id}>
-                <td>{p.scheduledAt}</td>
-                <td>{p.title ?? p.postKey}</td>
-                <td className="preview">{p.content.slice(0, 120)}</td>
-                <td>
-                  {p.imageUrl?.startsWith("lark-media:") ? (
-                    "Lark"
-                  ) : p.imageUrl && /\.(mp4|mov|avi|mkv|webm|m4v)(\?|$)/i.test(p.imageUrl) ? (
-                    "Video"
-                  ) : p.imageUrl ? (
-                    <img className="thumb" src={p.imageUrl} alt="" />
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td>{p.publishMode}</td>
-                <td>{p.status}</td>
-                <td className="preview">{p.lastError ?? ""}</td>
-                <td>
-                  {(p.status === "pending" || p.status === "failed") && (
-                    <button type="button" onClick={() => void act(p.id, "publish")}>
-                      Đăng ngay
-                    </button>
-                  )}
-                  {p.status === "pending" && (
-                    <button className="secondary" type="button" onClick={() => void act(p.id, "cancel")}>
-                      Hủy
-                    </button>
-                  )}
+            {!loading && isEmpty && (
+              <tr>
+                <td className="muted" colSpan={tableColSpan}>
+                  Không có bài.
                 </td>
               </tr>
+            )}
+            {syncFails.map((row) => (
+              <tr key={row.key}>
+                <td className="post-id">{row.postKey}</td>
+                <td className="preview">—</td>
+                <td>{row.title ?? "—"}</td>
+                <td>—</td>
+                <td className="post-time">
+                  <b>—</b>
+                </td>
+                <td>
+                  <span className={larkStatusClass("failed")}>{larkStatusLabel("failed")}</span>
+                </td>
+                <td>—</td>
+                {showErrorColumn && <td className="preview post-error">{row.lastError}</td>}
+                <td></td>
+              </tr>
             ))}
+            {posts.map((p) => {
+              const schedule = formatPostSchedule(p.scheduledAt);
+              return (
+                <tr key={p.id}>
+                  <td className="post-id">{p.postKey}</td>
+                  <td className="preview">{p.content.slice(0, 120)}</td>
+                  <td>{p.title ?? "—"}</td>
+                  <td>
+                    {p.imageUrl?.startsWith("lark-media:") ? (
+                      "Lark"
+                    ) : p.imageUrl && /\.(mp4|mov|avi|mkv|webm|m4v)(\?|$)/i.test(p.imageUrl) ? (
+                      "Video"
+                    ) : p.imageUrl ? (
+                      <img className="thumb" src={p.imageUrl} alt="" />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="post-time">
+                    <b>{schedule.time}</b>
+                    {schedule.date && <span>{schedule.date}</span>}
+                  </td>
+                  <td>
+                    <span className={larkStatusClass(p.status)}>{larkStatusLabel(p.status)}</span>
+                  </td>
+                  <td>{p.publishMode}</td>
+                  {showErrorColumn && <td className="preview post-error">{p.lastError ?? ""}</td>}
+                  <td>
+                    {(p.status === "pending" || p.status === "failed") && (
+                      <button type="button" onClick={() => void act(p.id, "publish")}>
+                        Đăng ngay
+                      </button>
+                    )}
+                    {p.status === "pending" && (
+                      <button className="secondary" type="button" onClick={() => void act(p.id, "cancel")}>
+                        Hủy
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      )}
+      </div>
     </div>
   );
 }
