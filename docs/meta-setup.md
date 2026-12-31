@@ -123,6 +123,7 @@ Callback đổi `code` lấy user token, rồi long-lived token. `GET /api/pages
 
 - Chữ: Graph `POST /{page-id}/feed` với `message` ([Page Feed](https://developers.facebook.com/docs/graph-api/reference/page/feed/)).
 - Một ảnh: `POST /{page-id}/photos` với `url` HTTPS công khai và `caption` ([Page Photos](https://developers.facebook.com/docs/graph-api/reference/page/photos/)). Ảnh được backend tải về (chặn IP nội bộ) rồi upload.
+- Một video: backend tải `Media File` / `Media Link` rồi `POST /{page-id}/videos` ([Page Videos](https://developers.facebook.com/docs/graph-api/reference/page/videos/)). File lớn hơn 20 MB dùng upload theo từng phần.
 
 **Thủ công:** tab **Bài viết** → **Đăng ngay**, hoặc:
 

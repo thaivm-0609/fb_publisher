@@ -1,6 +1,6 @@
 # Facebook Publisher
 
-Phần mềm chạy **trên máy Windows**: đọc lịch đăng bài từ **một bảng Lark Sheets** và đăng lên **một Trang Facebook**.
+Phần mềm chạy **trên máy Windows**: đọc lịch đăng bài từ **Lark Base** (bảng FB Page, view Content Master) và đăng lên **một Trang Facebook**.
 
 Bạn dùng **tiện ích Chrome** làm bảng điều khiển. Máy chủ (backend) chạy trên máy bạn, tự đồng bộ Sheet và đăng bài đúng giờ (`publish_mode=local`) khi Windows đang bật và backend đang chạy.
 
@@ -78,7 +78,7 @@ Khi sửa code giao diện: `pnpm dev:extension` rồi Reload trên `chrome://ex
 
 ---
 
-## Bước 6 — Kết nối Lark Sheet
+## Bước 6 — Kết nối Lark Base
 
 Chi tiết Open Platform: [docs/lark-setup.md](./docs/lark-setup.md).
 
@@ -89,9 +89,9 @@ Tóm tắt:
    `http://127.0.0.1:3789/api/auth/lark/callback`
 
 2. Copy App ID / App Secret vào file `.env` ở thư mục gốc `fb_publisher` (xem `.env.example`). **Khởi động lại** `start-backend.bat` (Ctrl+C rồi mở lại).
-3. Dashboard → tab **Lark Sheet** → **Kết nối Lark** → đăng nhập và cấp quyền trên trình duyệt. Popup chỉ hiện **Lark: OK** sau bước này (khai báo `.env` một mình **chưa** đủ).
-4. Dán URL spreadsheet dạng `https://….larksuite.com/sheets/…` (không dùng URL `/wiki/…`).
-5. Tab mặc định `Content Calendar` → **Kết nối / kiểm tra Sheet** → **Đồng bộ ngay**.
+3. Dashboard → tab **Lark Base** → **Kết nối Lark** → đăng nhập và cấp quyền trên trình duyệt. Popup chỉ hiện **Lark: OK** sau bước này (khai báo `.env` một mình **chưa** đủ). Bật thêm scope `bitable:app`, `wiki:wiki:readonly`, `drive:drive` rồi kết nối lại nếu app Lark đã tạo trước đó.
+4. Dán URL Wiki Base dạng `https://….larksuite.com/wiki/…`.
+5. Bảng `FB Page`, view `Content Master` → **Kết nối / kiểm tra** → **Đồng bộ ngay**.
 
 ---
 
@@ -112,9 +112,9 @@ App Development mode chỉ đăng được Page mà admin/tester của app quả
 
 ## Giờ đăng bài lấy từ đâu?
 
-Bạn ghi trên **Lark Sheet**, cột **`scheduled_at`**. Backend đọc Sheet (~60 giây/lần), lưu SQLite, rồi (~12 giây/lần) đăng khi đến giờ.
+Bạn soạn trên **Lark Base**, view **Content Master**: `Text`, `Page Name`, `Publish Date`, `Publish Time`, `Status`, `Media File` / `Media Link`, `Page Owner`. Cột `Format` không dùng. Backend chỉ lấy bài `Done content` đúng Page Owner và Page Name có quyền, rồi đăng khi đến giờ.
 
-Hàng 1 phải đúng tên cột, đúng thứ tự:
+Nếu dùng spreadsheet thay cho Base, hàng 1 phải đúng tên cột, đúng thứ tự:
 
 | A | B | C | D | E | F | G | H | I | J |
 |---|---|---|---|---|---|---|---|---|---|
@@ -160,7 +160,7 @@ Không cần cài lại Node hay `install.bat`, trừ khi cập nhật dự án.
 | Extension: cần mã pairing | Dán nội dung `pairing.txt` trong `%LOCALAPPDATA%\FacebookPublisher\`. |
 | Popup: **Lark/Facebook: chưa** nhưng backend OK | Bình thường nếu chưa bấm đăng nhập OAuth trên dashboard. `.env` ≠ đã kết nối tài khoản. |
 | Lark báo chưa cấu hình / `LARK_OAUTH_NOT_CONFIGURED` | Thiếu key trong `.env` đúng thư mục gốc, hoặc chưa restart backend sau khi sửa `.env`. |
-| URL Sheet không nhận | Phải là `/sheets/…` trên larksuite.com hoặc feishu.cn, không phải Google hay Wiki. |
+| URL Lark không nhận | Phải là `/wiki/…`, `/base/…` hoặc `/sheets/…` trên larksuite.com hoặc feishu.cn, không phải Google. |
 | Facebook không đăng được | App Development: chỉ Page của admin/tester. Ảnh phải HTTPS công khai. |
 
 Dữ liệu nội bộ:
@@ -177,8 +177,8 @@ Gồm `app.db`, `logs`, `pairing.txt`. Không xóa trừ khi được hướng d
 
 - Máy chủ local, SQLite, health `/api/health`
 - Tiện ích Chrome: dashboard, pairing
-- Lark OAuth, gắn một spreadsheet, đồng bộ, ghi cột trạng thái
-- Facebook OAuth, chọn một Page, đăng chữ hoặc một ảnh
+- Lark OAuth, gắn Base FB Page / Content Master (hoặc spreadsheet), đồng bộ, ghi cột trạng thái nếu có
+- Facebook OAuth, chọn một Page, đăng chữ, một ảnh hoặc một video
 - Lịch **local** khi backend chạy
 
 **Chưa có:** `publish_mode=facebook` (lên lịch trên Facebook).

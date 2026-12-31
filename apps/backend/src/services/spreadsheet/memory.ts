@@ -1,5 +1,12 @@
 import { AppError } from "../../utils/api-error.js";
-import type { ManagedSheetFields, SpreadsheetApi, SpreadsheetMeta } from "./api.js";
+import { parsePlannerUrl } from "../lark/url.js";
+import type {
+  ManagedSheetFields,
+  PlannerConnection,
+  ResolvePlannerInput,
+  SpreadsheetApi,
+  SpreadsheetMeta,
+} from "./api.js";
 
 export class InMemorySpreadsheetApi implements SpreadsheetApi {
   readonly grids = new Map<string, { title: string; tabs: Map<string, string[][]> }>();
@@ -14,6 +21,24 @@ export class InMemorySpreadsheetApi implements SpreadsheetApi {
     this.grids.set(spreadsheetId, existing);
   }
 
+  async resolveConnection(input: ResolvePlannerInput): Promise<PlannerConnection> {
+    const parsed = parsePlannerUrl(input.spreadsheetUrl);
+    if (parsed.kind !== "sheet") {
+      throw new AppError(
+        "SHEET_URL_INVALID",
+        "In-memory Sheets API only accepts spreadsheet URLs.",
+        400,
+      );
+    }
+    const meta = await this.getSpreadsheet(parsed.spreadsheetId);
+    await this.readGrid(parsed.spreadsheetId, input.sheetName);
+    return {
+      spreadsheetId: parsed.spreadsheetId,
+      sheetName: input.sheetName,
+      title: meta.title,
+    };
+  }
+
   async getSpreadsheet(spreadsheetId: string): Promise<SpreadsheetMeta> {
     const book = this.grids.get(spreadsheetId);
     if (!book) {
@@ -22,7 +47,11 @@ export class InMemorySpreadsheetApi implements SpreadsheetApi {
     return { spreadsheetId, title: book.title };
   }
 
-  async readGrid(spreadsheetId: string, sheetName: string): Promise<string[][]> {
+  async readGrid(
+    spreadsheetId: string,
+    sheetName: string,
+    _options?: { timezone?: string },
+  ): Promise<string[][]> {
     const book = this.grids.get(spreadsheetId);
     if (!book) {
       throw new AppError("SPREADSHEET_NOT_FOUND", "The spreadsheet was not found.", 404);

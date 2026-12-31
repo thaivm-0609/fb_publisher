@@ -92,7 +92,7 @@ export function OptionsApp() {
         {(
           [
             ["dashboard", "Tổng quan"],
-            ["sheet", "Lark Sheet"],
+            ["sheet", "Lark Base"],
             ["facebook", "Facebook"],
             ["posts", "Bài viết"],
             ["settings", "Cài đặt"],
@@ -197,9 +197,11 @@ function SheetPanel({
   setBusy: (v: boolean) => void;
 }) {
   const [url, setUrl] = useState("");
-  const [sheetName, setSheetName] = useState("Content Calendar");
+  const [sheetName, setSheetName] = useState("FB Page");
+  const [viewName, setViewName] = useState("Content Master");
   const [timezone, setTimezone] = useState("Asia/Ho_Chi_Minh");
   const [result, setResult] = useState<string>("");
+  const isBaseUrl = /\/(wiki|base)\//i.test(url);
 
   async function connect() {
     onError(null);
@@ -207,9 +209,14 @@ function SheetPanel({
     try {
       await api("/api/sheets/connect", {
         method: "POST",
-        body: JSON.stringify({ spreadsheetUrl: url, sheetName, timezone }),
+        body: JSON.stringify({
+          spreadsheetUrl: url,
+          sheetName,
+          viewName: isBaseUrl ? viewName : undefined,
+          timezone,
+        }),
       });
-      setResult("Đã kết nối spreadsheet.");
+      setResult(isBaseUrl ? "Đã kết nối Lark Base." : "Đã kết nối spreadsheet.");
       onDone();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Lỗi");
@@ -256,21 +263,47 @@ function SheetPanel({
 
   return (
     <div className="card">
-      <h2>Lark Sheet</h2>
+      <h2>Lark Base / Sheet</h2>
+      <p className="muted">
+        Dán URL Wiki Base, chọn bảng FB Page và view Content Master. Vẫn hỗ trợ URL /sheets/.
+      </p>
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void startLark()}>
           Kết nối Lark
         </button>
       </div>
-      <label>URL spreadsheet Lark</label>
-      <input value={url} onChange={(e) => setUrl(e.target.value)} />
-      <label>Tên tab</label>
+      <label>URL Lark Wiki / Base / Sheet</label>
+      <input
+        value={url}
+        onChange={(e) => {
+          const next = e.target.value;
+          setUrl(next);
+          if (/\/(wiki|base)\//i.test(next)) {
+            setSheetName((current) =>
+              current === "Content Calendar" || current === "" ? "FB Page" : current,
+            );
+            setViewName((current) => (current === "" ? "Content Master" : current));
+          } else if (/\/sheets\//i.test(next)) {
+            setSheetName((current) =>
+              current === "FB Page" || current === "" ? "Content Calendar" : current,
+            );
+          }
+        }}
+        placeholder="https://….larksuite.com/wiki/…?table=tbl…&view=vew…"
+      />
+      <label>{isBaseUrl || url === "" ? "Tên bảng" : "Tên tab"}</label>
       <input value={sheetName} onChange={(e) => setSheetName(e.target.value)} />
+      {(isBaseUrl || url === "") && (
+        <>
+          <label>Tên view</label>
+          <input value={viewName} onChange={(e) => setViewName(e.target.value)} />
+        </>
+      )}
       <label>Timezone</label>
       <input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
       <div className="row" style={{ marginTop: 10 }}>
         <button type="button" disabled={busy} onClick={() => void connect()}>
-          Kết nối / kiểm tra Sheet
+          Kết nối / kiểm tra
         </button>
         <button className="secondary" type="button" disabled={busy} onClick={() => void syncNow()}>
           Đồng bộ ngay
@@ -444,7 +477,7 @@ function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
               <th>Giờ (UTC)</th>
               <th>Tiêu đề</th>
               <th>Nội dung</th>
-              <th>Ảnh</th>
+              <th>Media</th>
               <th>Mode</th>
               <th>Status</th>
               <th>Lỗi</th>
@@ -458,7 +491,11 @@ function PostsPanel({ onError }: { onError: (s: string | null) => void }) {
                 <td>{p.title ?? p.postKey}</td>
                 <td className="preview">{p.content.slice(0, 120)}</td>
                 <td>
-                  {p.imageUrl ? (
+                  {p.imageUrl?.startsWith("lark-media:") ? (
+                    "Lark"
+                  ) : p.imageUrl && /\.(mp4|mov|avi|mkv|webm|m4v)(\?|$)/i.test(p.imageUrl) ? (
+                    "Video"
+                  ) : p.imageUrl ? (
                     <img className="thumb" src={p.imageUrl} alt="" />
                   ) : (
                     "—"
@@ -505,7 +542,7 @@ function SettingsPanel({ onError }: { onError: (s: string | null) => void }) {
   return (
     <div className="card">
       <h2>Cài đặt</h2>
-      <label>Chu kỳ sync Sheet (ms)</label>
+      <label>Chu kỳ sync Lark (ms)</label>
       <input
         type="number"
         value={settings.sheetSyncIntervalMs}

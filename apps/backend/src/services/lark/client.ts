@@ -1,9 +1,12 @@
 import { AppError } from "../../utils/api-error.js";
 import type {
   ManagedSheetFields,
+  PlannerConnection,
+  ResolvePlannerInput,
   SpreadsheetApi,
   SpreadsheetMeta,
 } from "../spreadsheet/api.js";
+import { parsePlannerUrl } from "./url.js";
 
 type LarkEnvelope = {
   code?: number;
@@ -123,6 +126,24 @@ export class LiveLarkSheetsApi implements SpreadsheetApi {
     return match.sheet_id;
   }
 
+  async resolveConnection(input: ResolvePlannerInput): Promise<PlannerConnection> {
+    const parsed = parsePlannerUrl(input.spreadsheetUrl);
+    if (parsed.kind !== "sheet") {
+      throw new AppError(
+        "SHEET_URL_INVALID",
+        "This client only accepts Lark Sheets URLs.",
+        400,
+      );
+    }
+    const meta = await this.getSpreadsheet(parsed.spreadsheetId);
+    await this.readGrid(meta.spreadsheetId, input.sheetName);
+    return {
+      spreadsheetId: meta.spreadsheetId,
+      sheetName: input.sheetName,
+      title: meta.title,
+    };
+  }
+
   async getSpreadsheet(spreadsheetId: string): Promise<SpreadsheetMeta> {
     const res = await this.request<{
       data?: { spreadsheet?: { title?: string; token?: string } };
@@ -133,7 +154,11 @@ export class LiveLarkSheetsApi implements SpreadsheetApi {
     };
   }
 
-  async readGrid(spreadsheetId: string, sheetName: string): Promise<string[][]> {
+  async readGrid(
+    spreadsheetId: string,
+    sheetName: string,
+    _options?: { timezone?: string },
+  ): Promise<string[][]> {
     const sheetId = await this.resolveSheetId(spreadsheetId, sheetName);
     const range = encodeURIComponent(`${sheetId}!A1:J5000`);
     const res = await this.request<{

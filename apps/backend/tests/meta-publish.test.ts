@@ -183,6 +183,29 @@ describe("Publishing", () => {
     sqlite.close();
   });
 
+  it("publishes a video post via the videos edge", async () => {
+    const dataDir = tempDataDir(tempDirs);
+    const metaGraph = new InMemoryMetaGraphClient();
+    const { app, sqlite, db } = await createTestApp({ dataDir, metaGraph });
+    await connectFacebook(app, metaGraph);
+    const postId = await insertPost(db, {
+      content: "Video caption",
+      imageUrl: "https://example.com/clip.mp4",
+    });
+
+    const result = await app.inject({ method: "POST", url: `/api/posts/${postId}/publish` });
+    expect(result.json().post.status).toBe("published");
+    expect(result.json().post.facebookPostId).toBe("111_video_1");
+    expect(metaGraph.published[0]).toMatchObject({
+      type: "videos",
+      message: "Video caption",
+      uploadedFile: true,
+    });
+
+    await app.close();
+    sqlite.close();
+  });
+
   it("marks definitive Graph validation errors as failed", async () => {
     const dataDir = tempDataDir(tempDirs);
     const metaGraph = new InMemoryMetaGraphClient();

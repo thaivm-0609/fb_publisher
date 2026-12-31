@@ -45,6 +45,12 @@ export type MetaAuthService = {
     tokenExpiresAt: string | null;
     tokenRef: string;
   } | null>;
+  pageForPublish(pageName: string): Promise<{
+    id: number;
+    facebookPageId: string;
+    pageName: string;
+    tokenRef: string;
+  }>;
   getPageAccessToken(tokenRef: string): Promise<string>;
   disconnect(): Promise<void>;
 };
@@ -306,6 +312,65 @@ export function createMetaAuthService(
         pageName: match.name,
         isActive: true,
         tokenExpiresAt: null,
+      };
+    },
+
+    async pageForPublish(pageName: string) {
+      const wanted = pageName.trim().toLowerCase();
+      const token = await getUserAccessToken();
+      const listed = await graph.listPages(token);
+      const match = listed.find((page) => page.name.trim().toLowerCase() === wanted);
+      if (!match) {
+        throw new AppError(
+          "PAGE_NOT_ACCESSIBLE",
+          `Page '${pageName}' is not in the connected Facebook account's accessible Pages.`,
+          400,
+        );
+      }
+      const tokenRef = `${PAGE_TOKEN_REF_PREFIX}${match.id}`;
+      await secretStore.setSecret(tokenRef, JSON.stringify({ access_token: match.accessToken }));
+      const now = utcNow();
+      const existing = await db
+        .select()
+        .from(pages)
+        .where(eq(pages.facebookPageId, match.id));
+      const current = existing[0];
+      if (current) {
+        await db
+          .update(pages)
+          .set({
+            pageName: match.name,
+            tokenRef,
+            updatedAt: now,
+          })
+          .where(eq(pages.id, current.id));
+        return {
+          id: current.id,
+          facebookPageId: match.id,
+          pageName: match.name,
+          tokenRef,
+        };
+      }
+      const inserted = await db
+        .insert(pages)
+        .values({
+          facebookPageId: match.id,
+          pageName: match.name,
+          tokenRef,
+          isActive: false,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: pages.id });
+      const id = inserted[0]?.id;
+      if (id === undefined) {
+        throw new AppError("INTERNAL_ERROR", "Failed to store the Page token.", 500);
+      }
+      return {
+        id,
+        facebookPageId: match.id,
+        pageName: match.name,
+        tokenRef,
       };
     },
 

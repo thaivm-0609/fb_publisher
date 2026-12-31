@@ -30,6 +30,11 @@ export type LarkOAuthService = {
     accountId: string | null;
     expiresAt: string | null;
   }>;
+  getProfile(): Promise<{
+    openId: string;
+    name: string | null;
+    email: string | null;
+  } | null>;
   disconnect(): Promise<void>;
 };
 
@@ -129,7 +134,7 @@ export function createLarkOAuthService(
     return null;
   }
 
-  return {
+  const service: LarkOAuthService = {
     isConfigured() {
       return Boolean(config.LARK_APP_ID && config.LARK_APP_SECRET);
     },
@@ -333,6 +338,51 @@ export function createLarkOAuthService(
       return merged.access_token;
     },
 
+    async getProfile() {
+      const rows = await db.select().from(oauthTokens).where(eq(oauthTokens.provider, PROVIDER));
+      const record = rows[0];
+      if (!record) {
+        return null;
+      }
+      let accessToken: string;
+      try {
+        accessToken = await service.getAccessToken();
+      } catch {
+        return null;
+      }
+      if (adapters.lookupAccountId) {
+        const openId = (await adapters.lookupAccountId(accessToken)) ?? record.accountId ?? "";
+        return { openId, name: null, email: null };
+      }
+      try {
+        const response = await fetch(`${openApiBase}/open-apis/authen/v1/user_info`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const json = (await response.json()) as {
+          code?: number;
+          data?: { open_id?: string; name?: string; en_name?: string; email?: string };
+        };
+        if (json.code !== 0 || !json.data?.open_id) {
+          return {
+            openId: record.accountId ?? "",
+            name: null,
+            email: null,
+          };
+        }
+        return {
+          openId: json.data.open_id,
+          name: json.data.name ?? json.data.en_name ?? null,
+          email: json.data.email ?? null,
+        };
+      } catch {
+        return {
+          openId: record.accountId ?? "",
+          name: null,
+          email: null,
+        };
+      }
+    },
+
     async getStatus() {
       const rows = await db.select().from(oauthTokens).where(eq(oauthTokens.provider, PROVIDER));
       const record = rows[0];
@@ -356,4 +406,5 @@ export function createLarkOAuthService(
       }
     },
   };
+  return service;
 }

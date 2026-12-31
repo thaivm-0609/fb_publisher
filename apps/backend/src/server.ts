@@ -9,7 +9,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { resolveMigrationsFolder } from "./database/migrations-path.js";
 import { pairingFilePath, resolvePairingSecret } from "./security/pairing.js";
 import { createSecretStore } from "./security/secret-store.js";
-import { LiveLarkSheetsApi } from "./services/lark/client.js";
+import { LiveLarkPlannerApi } from "./services/lark/planner-api.js";
 import { createLarkOAuthService } from "./services/lark/oauth.js";
 import { LiveMediaDownloader } from "./services/media/downloader.js";
 import { LiveMetaGraphClient } from "./services/meta/client.js";
@@ -25,9 +25,10 @@ async function main(): Promise<void> {
 
   const secretStore = await createSecretStore(config);
   const larkOAuth = createLarkOAuthService(config, db, secretStore);
-  const spreadsheetApi = new LiveLarkSheetsApi(
+  const larkOpenApiBase = config.LARK_OPEN_API_BASE.replace(/\/$/, "");
+  const spreadsheetApi = new LiveLarkPlannerApi(
     () => larkOAuth.getAccessToken(),
-    config.LARK_OPEN_API_BASE.replace(/\/$/, ""),
+    larkOpenApiBase,
   );
   const metaGraph = new LiveMetaGraphClient({
     appId: config.META_APP_ID ?? "",
@@ -63,7 +64,13 @@ async function main(): Promise<void> {
     spreadsheetApi,
     metaGraph,
     metaAuth,
-    mediaDownloader: new LiveMediaDownloader(),
+    mediaDownloader: new LiveMediaDownloader(
+      {},
+      {
+        getAccessToken: () => larkOAuth.getAccessToken(),
+        openApiBase: larkOpenApiBase,
+      },
+    ),
     pairingSecret,
     https: httpsOpts,
   });

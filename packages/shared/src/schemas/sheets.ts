@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { DEFAULT_SHEET_TAB_NAME, POST_STATUSES, PUBLISH_MODES } from "../constants.js";
+import { POST_STATUSES, PUBLISH_MODES } from "../constants.js";
 
 export const connectSheetRequestSchema = z.object({
   spreadsheetUrl: z.string().min(1),
-  sheetName: z.string().min(1).default(DEFAULT_SHEET_TAB_NAME),
+  sheetName: z.string().min(1).optional(),
+  viewName: z.string().min(1).optional(),
   timezone: z.string().min(1).optional(),
 });
 

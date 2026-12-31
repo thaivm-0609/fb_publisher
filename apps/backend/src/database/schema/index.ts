@@ -54,6 +54,7 @@ export const posts = sqliteTable(
     title: text("title"),
     content: text("content").notNull(),
     imageUrl: text("image_url"),
+    targetPageName: text("target_page_name"),
     scheduledAt: text("scheduled_at").notNull(),
     publishMode: text("publish_mode").notNull(),
     status: text("status").notNull(),

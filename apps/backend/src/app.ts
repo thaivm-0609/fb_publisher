@@ -107,6 +107,13 @@ export async function buildApp(options: BuildAppOptions) {
     options.db,
     options.spreadsheetApi,
     options.config.DEFAULT_TIMEZONE,
+    {
+      getLarkAccount: () => larkOAuth.getProfile(),
+      listAccessiblePageNames: async () => {
+        const pages = await metaAuth.listAccessiblePages();
+        return pages.map((page) => page.pageName);
+      },
+    },
   );
 
   const media = options.mediaDownloader ?? new MemoryMediaDownloader();

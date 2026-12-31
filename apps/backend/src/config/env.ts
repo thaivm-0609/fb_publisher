@@ -48,7 +48,7 @@ const envSchema = z.object({
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(12_000),
   SHEET_SYNC_INTERVAL_MS: z.coerce.number().int().min(5000).default(60_000),
   MAX_LOCAL_LATENESS_MINUTES: z.coerce.number().int().min(1).default(1440),
-  STALE_SUBMITTING_MS: z.coerce.number().int().min(1000).default(5 * 60_000),
+  STALE_SUBMITTING_MS: z.coerce.number().int().min(1000).default(20 * 60_000),
   /** Paths to PEM files — when both exist, backend listens on HTTPS (Meta OAuth redirect). */
   TLS_CERT_PATH: z.string().min(1).optional(),
   TLS_KEY_PATH: z.string().min(1).optional(),

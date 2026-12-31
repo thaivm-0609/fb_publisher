@@ -1,5 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import {
+  DEFAULT_BASE_TABLE_NAME,
+  DEFAULT_BASE_VIEW_NAME,
   DEFAULT_SHEET_TAB_NAME,
   DEFAULT_TIMEZONE,
   POST_STATUSES_LOCKED_FOR_CONTENT_CHANGE,
@@ -9,8 +11,9 @@ import type { AppDatabase } from "../../database/client.js";
 import { posts, sheets, syncRuns } from "../../database/schema/index.js";
 import { AppError } from "../../utils/api-error.js";
 import { utcNow } from "../../utils/time.js";
-import { parseSpreadsheetUrl } from "../lark/url.js";
+import { parsePlannerUrl } from "../lark/url.js";
 import type { SpreadsheetApi } from "./api.js";
+import type { LarkAccountIdentity } from "../lark/bitable-map.js";
 import { calculateContentHash } from "./content-hash.js";
 import { assertValidTimezone } from "./date-parse.js";
 import { parseDataRow, validateHeaders, type RowParseError } from "./row-parser.js";
@@ -19,12 +22,35 @@ type SheetRow = typeof sheets.$inferSelect;
 
 const LOCKED = new Set<string>(POST_STATUSES_LOCKED_FOR_CONTENT_CHANGE);
 
+function facebookPostLink(facebookPostId: string): string {
+  return `https://www.facebook.com/${facebookPostId}`;
+}
+
 export class SyncService {
   constructor(
     private readonly db: AppDatabase,
     private readonly sheetsApi: SpreadsheetApi,
     private readonly defaultTimezone: string = DEFAULT_TIMEZONE,
+    private readonly plannerContext?: {
+      getLarkAccount?: () => Promise<LarkAccountIdentity | null>;
+      listAccessiblePageNames?: () => Promise<string[]>;
+    },
   ) {}
+
+  private async readOptions(timezone: string) {
+    const larkAccount = this.plannerContext?.getLarkAccount
+      ? await this.plannerContext.getLarkAccount()
+      : undefined;
+    let accessiblePageNames: string[] | undefined;
+    if (this.plannerContext?.listAccessiblePageNames) {
+      try {
+        accessiblePageNames = await this.plannerContext.listAccessiblePageNames();
+      } catch {
+        accessiblePageNames = [];
+      }
+    }
+    return { timezone, larkAccount, accessiblePageNames };
+  }
 
   async listSheets() {
     const rows = await this.db.select().from(sheets);
@@ -41,6 +67,7 @@ export class SyncService {
   async connect(input: {
     spreadsheetUrl: string;
     sheetName?: string;
+    viewName?: string;
     timezone?: string;
   }): Promise<{
     id: number;
@@ -50,13 +77,23 @@ export class SyncService {
     isActive: boolean;
     lastSyncedAt: string | null;
   }> {
-    const spreadsheetId = parseSpreadsheetUrl(input.spreadsheetUrl);
-    const sheetName = input.sheetName?.trim() || DEFAULT_SHEET_TAB_NAME;
+    const parsed = parsePlannerUrl(input.spreadsheetUrl);
+    const isBase = parsed.kind !== "sheet";
+    const sheetName =
+      input.sheetName?.trim() ||
+      (isBase ? DEFAULT_BASE_TABLE_NAME : DEFAULT_SHEET_TAB_NAME);
+    const viewName =
+      input.viewName?.trim() || (isBase ? DEFAULT_BASE_VIEW_NAME : undefined);
     const timezone = input.timezone?.trim() || this.defaultTimezone;
     assertValidTimezone(timezone);
 
-    await this.sheetsApi.getSpreadsheet(spreadsheetId);
-    await this.sheetsApi.readGrid(spreadsheetId, sheetName);
+    const resolved = await this.sheetsApi.resolveConnection({
+      spreadsheetUrl: input.spreadsheetUrl,
+      sheetName,
+      viewName,
+    });
+    const spreadsheetId = resolved.spreadsheetId;
+    const resolvedSheetName = resolved.sheetName;
 
     const now = utcNow();
     const existing = await this.db
@@ -71,7 +108,7 @@ export class SyncService {
       await this.db
         .update(sheets)
         .set({
-          sheetName,
+          sheetName: resolvedSheetName,
           timezone,
           isActive: true,
           updatedAt: now,
@@ -80,7 +117,7 @@ export class SyncService {
       return {
         id: current.id,
         spreadsheetId,
-        sheetName,
+        sheetName: resolvedSheetName,
         timezone,
         isActive: true,
         lastSyncedAt: current.lastSyncedAt,
@@ -91,7 +128,7 @@ export class SyncService {
       .insert(sheets)
       .values({
         spreadsheetId,
-        sheetName,
+        sheetName: resolvedSheetName,
         timezone,
         isActive: true,
         createdAt: now,
@@ -106,7 +143,7 @@ export class SyncService {
     return {
       id,
       spreadsheetId,
-      sheetName,
+      sheetName: resolvedSheetName,
       timezone,
       isActive: true,
       lastSyncedAt: null,
@@ -135,7 +172,11 @@ export class SyncService {
     let skippedRows = 0;
 
     try {
-      const grid = await this.sheetsApi.readGrid(sheet.spreadsheetId, sheet.sheetName);
+      const grid = await this.sheetsApi.readGrid(
+        sheet.spreadsheetId,
+        sheet.sheetName,
+        await this.readOptions(sheet.timezone),
+      );
       validateHeaders(grid[0]);
 
       const dataRows = grid.slice(1);
@@ -285,6 +326,7 @@ export class SyncService {
       imageUrl: string | null;
       scheduledAt: string;
       publishMode: string;
+      targetPageName: string | null;
     },
   ): Promise<void> {
     const now = utcNow();
@@ -309,6 +351,7 @@ export class SyncService {
         title: row.title,
         content: row.content,
         imageUrl: row.imageUrl,
+        targetPageName: row.targetPageName,
         scheduledAt: row.scheduledAt,
         publishMode: row.publishMode,
         status: "pending",
@@ -347,6 +390,7 @@ export class SyncService {
         title: row.title,
         content: row.content,
         imageUrl: row.imageUrl,
+        targetPageName: row.targetPageName,
         scheduledAt: row.scheduledAt,
         publishMode: row.publishMode,
         contentHash,
@@ -371,7 +415,32 @@ export class SyncService {
   }
 
   private async writeManagedColumns(sheet: SheetRow, onlyPostKey?: string): Promise<void> {
-    const grid = await this.sheetsApi.readGrid(sheet.spreadsheetId, sheet.sheetName);
+    const allPosts = await this.db.select().from(posts).where(eq(posts.sheetId, sheet.id));
+    const larkAccount = this.plannerContext?.getLarkAccount
+      ? await this.plannerContext.getLarkAccount()
+      : null;
+
+    if (this.sheetsApi.updateManagedByPostKey) {
+      for (const post of allPosts) {
+        if (onlyPostKey && post.postKey !== onlyPostKey) {
+          continue;
+        }
+        await this.sheetsApi.updateManagedByPostKey(sheet.spreadsheetId, post.postKey, {
+          status: post.status,
+          facebookPostId: post.facebookPostId,
+          publishedAt: post.publishedAt,
+          errorMessage: post.lastError,
+          postLink: post.facebookPostId ? facebookPostLink(post.facebookPostId) : null,
+          publisherOpenId: post.status === "published" ? larkAccount?.openId ?? null : null,
+          publisherName: post.status === "published" ? larkAccount?.name ?? null : null,
+        });
+      }
+      return;
+    }
+
+    const grid = await this.sheetsApi.readGrid(sheet.spreadsheetId, sheet.sheetName, {
+      timezone: sheet.timezone,
+    });
     const keyToRow = new Map<string, number>();
     for (let i = 1; i < grid.length; i++) {
       const key = (grid[i]?.[0] ?? "").trim();
@@ -380,7 +449,6 @@ export class SyncService {
       }
     }
 
-    const allPosts = await this.db.select().from(posts).where(eq(posts.sheetId, sheet.id));
     for (const post of allPosts) {
       if (onlyPostKey && post.postKey !== onlyPostKey) {
         continue;

@@ -9,6 +9,7 @@ import { createDb, type AppDatabase } from "../src/database/client.js";
 import { resolveMigrationsFolder } from "../src/database/migrations-path.js";
 import { MemorySecretStore } from "../src/security/secret-store.js";
 import type { LarkOAuthAdapters } from "../src/services/lark/oauth.js";
+import type { SpreadsheetApi } from "../src/services/spreadsheet/api.js";
 import { InMemorySpreadsheetApi } from "../src/services/spreadsheet/memory.js";
 import { InMemoryMetaGraphClient } from "../src/services/meta/client.js";
 
@@ -31,7 +32,7 @@ export async function createTestApp(options?: {
   omitLarkApp?: boolean;
   omitMetaApp?: boolean;
   larkOAuthAdapters?: LarkOAuthAdapters;
-  sheetsApi?: InMemorySpreadsheetApi;
+  sheetsApi?: SpreadsheetApi;
   metaGraph?: InMemoryMetaGraphClient;
 }) {
   const env: NodeJS.ProcessEnv = {

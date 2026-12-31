@@ -2,9 +2,12 @@ export const DEFAULT_API_HOST = "127.0.0.1" as const;
 export const DEFAULT_API_PORT = 3789 as const;
 export const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh" as const;
 export const DEFAULT_SHEET_TAB_NAME = "Content Calendar" as const;
+export const DEFAULT_BASE_TABLE_NAME = "FB Page" as const;
+export const DEFAULT_BASE_VIEW_NAME = "Content Master" as const;
 
-/** Lark OAuth scopes: refresh token + read/write spreadsheets the user can access. */
-export const LARK_OAUTH_SCOPES = "offline_access sheets:spreadsheet" as const;
+/** Lark OAuth scopes: refresh token + Sheets + Wiki/Base + media download. */
+export const LARK_OAUTH_SCOPES =
+  "offline_access sheets:spreadsheet bitable:app wiki:wiki:readonly drive:drive" as const;
 
 export const DEFAULT_LARK_OPEN_API_BASE = "https://open.larksuite.com" as const;
 export const DEFAULT_LARK_ACCOUNTS_BASE = "https://accounts.larksuite.com" as const;

@@ -15,6 +15,7 @@ export type NormalizedSheetRow = {
   imageUrl: string | null;
   scheduledAt: string;
   publishMode: PublishMode;
+  targetPageName: string | null;
 };
 
 export type RowParseError = {
@@ -54,6 +55,10 @@ export function validateHeaders(headerRow: string[] | undefined): void {
 }
 
 export function validateImageUrl(raw: string, row: number): string {
+  if (raw.startsWith("lark-media:")) {
+    return raw;
+  }
+
   let url: URL;
   try {
     url = new URL(raw);
@@ -95,12 +100,21 @@ export function parseDataRow(
   const imageUrl = cell(values, 3);
   const scheduledAtRaw = cell(values, 4);
   const publishModeRaw = cell(values, 5).toLowerCase();
+  const targetPageName = cell(values, 10);
+  const reject = cell(values, 11);
 
   const allEmpty = [postKey, title, content, imageUrl, scheduledAtRaw, publishModeRaw].every(
     (v) => v === "",
   );
   if (allEmpty) {
     return "empty";
+  }
+
+  if (reject) {
+    throw new AppError("SHEET_VALIDATION_ERROR", reject, 400, {
+      row: rowNumber,
+      field: "page",
+    });
   }
 
   if (!postKey) {
@@ -150,5 +164,6 @@ export function parseDataRow(
     imageUrl: image,
     scheduledAt,
     publishMode: publishModeRaw as PublishMode,
+    targetPageName: targetPageName === "" ? null : targetPageName,
   };
 }

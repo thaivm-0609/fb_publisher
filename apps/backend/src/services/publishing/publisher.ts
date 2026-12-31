@@ -100,7 +100,23 @@ export class FacebookPublisherService {
 
   async publishClaimed(postId: number): Promise<PublishOutcome> {
     const post = await this.getPost(postId);
-    const page = await this.metaAuth.getSelectedPage();
+    let page:
+      | {
+          id: number;
+          facebookPageId: string;
+          pageName: string;
+          tokenRef: string;
+        }
+      | null;
+    try {
+      page = post.targetPageName
+        ? await this.metaAuth.pageForPublish(post.targetPageName)
+        : await this.metaAuth.getSelectedPage();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "The Facebook Page is not accessible.";
+      await this.failBeforeRequest(post.id, "PAGE_NOT_ACCESSIBLE", message);
+      throw err;
+    }
     if (!page) {
       await this.failBeforeRequest(
         post.id,
@@ -118,16 +134,22 @@ export class FacebookPublisherService {
     const attemptNumber = previousAttempts.length + 1;
     const requestAt = utcNow();
 
-    let image:
-      | { bytes: Buffer; contentType: string; filename?: string }
+    let media:
+      | {
+          kind: "image" | "video";
+          bytes: Buffer;
+          contentType: string;
+          filename: string;
+        }
       | undefined;
     if (post.imageUrl) {
       try {
-        const downloaded = await this.media.downloadImage(post.imageUrl);
-        image = {
+        const downloaded = await this.media.downloadMedia(post.imageUrl);
+        media = {
+          kind: downloaded.kind,
           bytes: downloaded.bytes,
           contentType: downloaded.contentType,
-          filename: "image.jpg",
+          filename: downloaded.filename,
         };
       } catch (err) {
         const attempt = await this.recordAttempt({
@@ -136,7 +158,7 @@ export class FacebookPublisherService {
           publishMode: post.publishMode,
           requestAt,
           pageId: page.facebookPageId,
-          type: "photos",
+          type: "media",
         });
         await this.finishAttempt(attempt, post.id, page.id, err, false);
         const outcome = await this.loadOutcome(post.id, attempt);
@@ -150,18 +172,34 @@ export class FacebookPublisherService {
       publishMode: post.publishMode,
       requestAt,
       pageId: page.facebookPageId,
-      type: image ? "photos" : "feed",
+      type: media?.kind === "video" ? "videos" : media ? "photos" : "feed",
     });
 
     try {
       let facebookPostId: string;
-      if (image) {
+      if (media?.kind === "video") {
+        const video = await this.graph.publishVideoPost({
+          pageId: page.facebookPageId,
+          pageAccessToken: pageToken,
+          description: post.content,
+          video: {
+            bytes: media.bytes,
+            contentType: media.contentType,
+            filename: media.filename,
+          },
+        });
+        facebookPostId = video.postId;
+      } else if (media) {
         const photo = await this.graph.publishPhotoPost({
           pageId: page.facebookPageId,
           pageAccessToken: pageToken,
           caption: post.content,
           imageUrl: post.imageUrl ?? undefined,
-          image,
+          image: {
+            bytes: media.bytes,
+            contentType: media.contentType,
+            filename: media.filename,
+          },
         });
         facebookPostId = photo.postId;
       } else {

@@ -26,6 +26,11 @@ export type PhotoPublishResult = {
   postId: string;
 };
 
+export type VideoPublishResult = {
+  id: string;
+  postId: string;
+};
+
 export type MetaGraphClient = {
   exchangeCode(code: string, redirectUri: string): Promise<TokenExchangeResult>;
   exchangeLongLivedUserToken(shortLivedToken: string): Promise<TokenExchangeResult>;
@@ -43,6 +48,12 @@ export type MetaGraphClient = {
     imageUrl?: string;
     image?: { bytes: Buffer; contentType: string; filename?: string };
   }): Promise<PhotoPublishResult>;
+  publishVideoPost(input: {
+    pageId: string;
+    pageAccessToken: string;
+    description: string;
+    video: { bytes: Buffer; contentType: string; filename?: string };
+  }): Promise<VideoPublishResult>;
 };
 
 type GraphErrorBody = {
@@ -73,8 +84,8 @@ export class LiveMetaGraphClient implements MetaGraphClient {
   private async requestJson(
     url: string,
     init: RequestInit,
+    timeoutMs = this.options.timeoutMs ?? 20_000,
   ): Promise<{ httpStatus: number; body: unknown }> {
-    const timeoutMs = this.options.timeoutMs ?? 20_000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let sent = false;
@@ -254,13 +265,187 @@ export class LiveMetaGraphClient implements MetaGraphClient {
     }
     return { id: data.id ?? postId, postId };
   }
+
+  async publishVideoPost(input: {
+    pageId: string;
+    pageAccessToken: string;
+    description: string;
+    video: { bytes: Buffer; contentType: string; filename?: string };
+  }): Promise<VideoPublishResult> {
+    const videoId =
+      input.video.bytes.byteLength > 20 * 1024 * 1024
+        ? await this.uploadVideoChunked(input)
+        : await this.uploadVideoSource(input);
+    const postId = await this.resolveVideoPostId(videoId, input.pageAccessToken);
+    return { id: videoId, postId };
+  }
+
+  private async uploadVideoSource(input: {
+    pageId: string;
+    pageAccessToken: string;
+    description: string;
+    video: { bytes: Buffer; contentType: string; filename?: string };
+  }): Promise<string> {
+    const form = new FormData();
+    form.set("description", input.description);
+    const blob = new Blob([new Uint8Array(input.video.bytes)], {
+      type: input.video.contentType,
+    });
+    form.set("source", blob, input.video.filename ?? "video.mp4");
+    const { httpStatus, body } = await this.requestJson(
+      this.graphUrl(`/${input.pageId}/videos`),
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${input.pageAccessToken}` },
+        body: form,
+      },
+      3 * 60_000,
+    );
+    if (httpStatus >= 400) {
+      this.throwGraphFailure(httpStatus, body);
+    }
+    const id = (body as { id?: string }).id;
+    if (!id) {
+      throw new AmbiguousGraphError("Meta accepted the video but did not return a video id.");
+    }
+    return id;
+  }
+
+  private async uploadVideoChunked(input: {
+    pageId: string;
+    pageAccessToken: string;
+    description: string;
+    video: { bytes: Buffer; contentType: string; filename?: string };
+  }): Promise<string> {
+    const startForm = new FormData();
+    startForm.set("upload_phase", "start");
+    startForm.set("file_size", String(input.video.bytes.byteLength));
+    const started = await this.requestJson(
+      this.graphUrl(`/${input.pageId}/videos`),
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${input.pageAccessToken}` },
+        body: startForm,
+      },
+      30_000,
+    );
+    if (started.httpStatus >= 400) {
+      this.throwGraphFailure(started.httpStatus, started.body);
+    }
+    const startBody = started.body as {
+      upload_session_id?: string;
+      video_id?: string;
+      start_offset?: string | number;
+      end_offset?: string | number;
+    };
+    const sessionId = startBody.upload_session_id;
+    const videoId = startBody.video_id;
+    if (!sessionId || !videoId) {
+      throw new AmbiguousGraphError("Meta started a video upload but did not return a session id.");
+    }
+
+    let startOffset = Number(startBody.start_offset ?? 0);
+    let endOffset = Number(startBody.end_offset ?? input.video.bytes.byteLength);
+    while (startOffset < input.video.bytes.byteLength) {
+      const chunk = input.video.bytes.subarray(startOffset, endOffset);
+      const transfer = new FormData();
+      transfer.set("upload_phase", "transfer");
+      transfer.set("upload_session_id", sessionId);
+      transfer.set("start_offset", String(startOffset));
+      transfer.set(
+        "video_file_chunk",
+        new Blob([new Uint8Array(chunk)], { type: "application/octet-stream" }),
+        "chunk",
+      );
+      const transferred = await this.requestJson(
+        this.graphUrl(`/${input.pageId}/videos`),
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${input.pageAccessToken}` },
+          body: transfer,
+        },
+        60_000,
+      );
+      if (transferred.httpStatus >= 400) {
+        this.throwGraphFailure(transferred.httpStatus, transferred.body);
+      }
+      const transferBody = transferred.body as {
+        start_offset?: string | number;
+        end_offset?: string | number;
+      };
+      const nextStart = Number(transferBody.start_offset ?? endOffset);
+      const nextEnd = Number(transferBody.end_offset ?? input.video.bytes.byteLength);
+      if (nextStart <= startOffset) {
+        throw new AmbiguousGraphError("Meta video upload did not advance to the next chunk.");
+      }
+      startOffset = nextStart;
+      endOffset = nextEnd > nextStart ? nextEnd : input.video.bytes.byteLength;
+    }
+
+    const finish = new FormData();
+    finish.set("upload_phase", "finish");
+    finish.set("upload_session_id", sessionId);
+    finish.set("description", input.description);
+    const finished = await this.requestJson(
+      this.graphUrl(`/${input.pageId}/videos`),
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${input.pageAccessToken}` },
+        body: finish,
+      },
+      60_000,
+    );
+    if (finished.httpStatus >= 400) {
+      this.throwGraphFailure(finished.httpStatus, finished.body);
+    }
+    return videoId;
+  }
+
+  private async resolveVideoPostId(videoId: string, pageAccessToken: string): Promise<string> {
+    for (let attempt = 0; attempt < 15; attempt++) {
+      try {
+        const { httpStatus, body } = await this.requestJson(
+          this.graphUrl(
+            `/${encodeURIComponent(videoId)}?fields=id,post_id,permalink_url,status`,
+          ),
+          {
+            method: "GET",
+            headers: { Authorization: `Bearer ${pageAccessToken}` },
+          },
+          15_000,
+        );
+        if (httpStatus < 400) {
+          const data = body as {
+            post_id?: string;
+            status?: { video_status?: string };
+          };
+          const videoStatus = data.status?.video_status?.toLowerCase();
+          if (videoStatus === "error") {
+            throw new DefinitiveGraphError(400, "6000", "Facebook could not process the uploaded video.");
+          }
+          if (data.post_id) {
+            return data.post_id;
+          }
+          if (videoStatus === "ready") {
+            return videoId;
+          }
+        }
+      } catch (err) {
+        if (err instanceof DefinitiveGraphError) {
+          throw err;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+    return videoId;
+  }
 }
 
 export class InMemoryMetaGraphClient implements MetaGraphClient {
   userTokens = new Map<string, { userId: string; expiresIn: number | null }>();
   pages: MetaPageSummary[] = [];
   published: Array<{
-    type: "feed" | "photos";
+    type: "feed" | "photos" | "videos";
     pageId: string;
     message: string;
     imageUrl?: string;
@@ -321,6 +506,22 @@ export class InMemoryMetaGraphClient implements MetaGraphClient {
       uploadedFile: Boolean(input.image),
     });
     return { id: "photo_1", postId: `${input.pageId}_photo_1` };
+  }
+
+  async publishVideoPost(input: {
+    pageId: string;
+    pageAccessToken: string;
+    description: string;
+    video: { bytes: Buffer; contentType: string; filename?: string };
+  }): Promise<VideoPublishResult> {
+    this.throwIfConfigured();
+    this.published.push({
+      type: "videos",
+      pageId: input.pageId,
+      message: input.description,
+      uploadedFile: true,
+    });
+    return { id: "video_1", postId: `${input.pageId}_video_1` };
   }
 
   private throwIfConfigured(): void {

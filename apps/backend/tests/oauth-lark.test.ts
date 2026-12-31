@@ -38,6 +38,8 @@ describe("Lark OAuth", () => {
     expect(response.statusCode).toBe(200);
     const url = new URL(response.json().authorizationUrl);
     expect(url.hostname).toBe("accounts.larksuite.com");
+    expect(url.searchParams.get("scope")).toContain("bitable:app");
+    expect(url.searchParams.get("scope")).toContain("wiki:wiki:readonly");
     const state = url.searchParams.get("state");
     expect(state).toBeTruthy();
     const pending = await db.select().from(appSettings);
