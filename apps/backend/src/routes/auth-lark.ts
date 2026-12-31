@@ -3,6 +3,19 @@ import { larkAuthStartResponseSchema, larkAuthStatusSchema } from "@facebook-pub
 import type { LarkOAuthService } from "../services/lark/oauth.js";
 import { AppError } from "../utils/api-error.js";
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => {
+    const map: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return map[char] ?? char;
+  });
+}
+
 function callbackHtml(ok: boolean, message: string): string {
   const title = ok ? "Lark connected" : "Lark connection failed";
   return `<!doctype html>
@@ -13,7 +26,7 @@ function callbackHtml(ok: boolean, message: string): string {
   </head>
   <body>
     <h1>${title}</h1>
-    <p>${message}</p>
+    <p>${escapeHtml(message)}</p>
     <p>You can close this tab and return to Facebook Publisher.</p>
   </body>
 </html>`;
@@ -40,7 +53,13 @@ export async function registerLarkAuthRoutes(
         .type("text/html")
         .send(callbackHtml(true, "Your Lark account is connected. Tokens are stored securely on this computer."));
     } catch (err) {
-      const message = err instanceof AppError ? err.message : "Authorization failed.";
+      request.log.error({ err }, "Lark OAuth callback failed");
+      const message =
+        err instanceof AppError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "Authorization failed.";
       const status = err instanceof AppError ? err.httpStatus : 500;
       return reply.status(status).type("text/html").send(callbackHtml(false, message));
     }
