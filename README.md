@@ -86,7 +86,7 @@ Tóm tắt:
 
 1. Tạo Custom App trên [Lark Open Platform](https://open.larksuite.com/app), thêm redirect:
 
-   `http://127.0.0.1:3789/api/auth/lark/callback`
+   `https://127.0.0.1:3789/api/auth/lark/callback`
 
 2. Copy App ID / App Secret vào file `.env` ở thư mục gốc `fb_publisher` (xem `.env.example`). **Khởi động lại** `start-backend.bat` (Ctrl+C rồi mở lại).
 3. Dashboard → tab **Lark Base** → **Kết nối Lark** → đăng nhập và cấp quyền trên trình duyệt. Popup chỉ hiện **Lark: OK** sau bước này (khai báo `.env` một mình **chưa** đủ). Bật thêm scope `bitable:app`, `wiki:wiki:readonly`, `drive:drive` rồi kết nối lại nếu app Lark đã tạo trước đó.

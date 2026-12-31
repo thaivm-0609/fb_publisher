@@ -48,12 +48,35 @@ export type LarkOAuthAdapters = {
   lookupAccountId?: (accessToken: string) => Promise<string | null>;
 };
 
+function larkNumericCode(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return null;
+}
+
+function larkErrorDetail(json: Record<string, unknown>): string {
+  if (typeof json.error_description === "string" && json.error_description.trim()) {
+    return json.error_description.trim();
+  }
+  if (typeof json.msg === "string" && json.msg.trim()) {
+    return json.msg.trim();
+  }
+  if (typeof json.error === "string" && json.error.trim()) {
+    return json.error.trim();
+  }
+  return "Lark OAuth failed.";
+}
+
 function unwrapToken(json: Record<string, unknown>): LarkTokenPayload {
   const nested =
     json.data && typeof json.data === "object" ? (json.data as Record<string, unknown>) : json;
   const access = nested.access_token;
   if (typeof access !== "string" || !access) {
-    throw new AppError("LARK_OAUTH_FAILED", "Lark did not return an access token.", 502);
+    throw new AppError("LARK_OAUTH_FAILED", `Lark OAuth failed: ${larkErrorDetail(json)}`, 502);
   }
   const expiresIn = nested.expires_in;
   const expiryDate =
@@ -99,16 +122,21 @@ export function createLarkOAuthService(
       }),
     });
     const json = (await response.json()) as Record<string, unknown>;
-    if (typeof json.code === "number" && json.code !== 0) {
+    const larkCode = larkNumericCode(json.code);
+    if (larkCode !== null && larkCode !== 0) {
       throw new AppError(
         "LARK_OAUTH_FAILED",
-        typeof json.msg === "string" ? `Lark OAuth failed: ${json.msg}` : "Lark OAuth failed.",
+        `Lark OAuth failed: ${larkErrorDetail(json)}`,
         502,
-        { larkCode: json.code },
+        { larkCode },
       );
     }
     if (!response.ok) {
-      throw new AppError("LARK_OAUTH_FAILED", "Lark OAuth token request failed.", 502);
+      throw new AppError(
+        "LARK_OAUTH_FAILED",
+        `Lark OAuth failed: ${larkErrorDetail(json)}`,
+        502,
+      );
     }
     return unwrapToken(json);
   }
@@ -187,7 +215,6 @@ export function createLarkOAuthService(
       const key = `${PENDING_PREFIX}${state}`;
       const rows = await db.select().from(appSettings).where(eq(appSettings.key, key));
       const pendingRow = rows[0];
-      await db.delete(appSettings).where(eq(appSettings.key, key));
 
       if (!pendingRow) {
         throw new AppError(
@@ -205,6 +232,7 @@ export function createLarkOAuthService(
       }
 
       if (new Date(pending.expiresAt).getTime() < Date.now()) {
+        await db.delete(appSettings).where(eq(appSettings.key, key));
         throw new AppError("LARK_OAUTH_STATE_INVALID", "The OAuth state has expired.", 400);
       }
 
@@ -215,6 +243,7 @@ export function createLarkOAuthService(
             code,
             redirect_uri: config.larkRedirectUri,
           });
+      await db.delete(appSettings).where(eq(appSettings.key, key));
 
       const accountId = (await lookupOpenId(tokens.access_token)) ?? "default";
       const tokenRef = `${TOKEN_REF_PREFIX}${accountId}`;

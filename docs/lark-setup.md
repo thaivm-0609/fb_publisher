@@ -12,7 +12,7 @@ Không công khai spreadsheet chỉ để cho dễ lập trình: dùng tài kho�
 3. **Credentials**: copy **App ID** và **App Secret** (không commit secret).
 4. **Security** → Redirect URLs / Redirect URI: thêm **khớp từng ký tự**:
 
-   `http://127.0.0.1:3789/api/auth/lark/callback`
+   `https://127.0.0.1:3789/api/auth/lark/callback`
 
    Nếu đổi `PORT` hoặc `LARK_REDIRECT_URI` trong `.env`, cập nhật URI trên Open Platform cho giống.
 
@@ -33,7 +33,7 @@ Trong thư mục gốc dự án, copy `.env.example` thành `.env`:
 ```env
 LARK_APP_ID=cli_...
 LARK_APP_SECRET=....
-LARK_REDIRECT_URI=http://127.0.0.1:3789/api/auth/lark/callback
+LARK_REDIRECT_URI=https://127.0.0.1:3789/api/auth/lark/callback
 ```
 
 Feishu:
@@ -157,7 +157,8 @@ Worker đồng bộ Sheet khoảng **60 giây**/lần khi backend chạy. Có th
 | Hiện tượng | Nguyên nhân / cách xử |
 |------------|------------------------|
 | `LARK_OAUTH_NOT_CONFIGURED` | Thiếu App ID/Secret trong `.env`, chưa restart backend |
-| Redirect mismatch | URI trên Open Platform khác `LARK_REDIRECT_URI` |
+| Redirect mismatch / `20029` | URI trên Open Platform khác `LARK_REDIRECT_URI`. Máy này đang dùng HTTPS: `https://127.0.0.1:3789/api/auth/lark/callback` |
+| `Lark connection failed` sau khi Authorize | Xem dòng mô tả bên dưới tiêu đề. Backend hiện ghi lỗi thật từ Lark, ví dụ redirect lệch hoặc code hết hạn |
 | `SHEET_URL_INVALID` | Không phải link Lark/Feishu `/wiki/`, `/base/` hoặc `/sheets/` |
 | `SHEET_TAB_NOT_FOUND` | Sai tên bảng/view (`FB Page` / `Content Master`) hoặc tên tab Sheet |
 | `SHEET_HEADER_ERROR` | Hàng 1 sai tên hoặc sai thứ tự cột |
