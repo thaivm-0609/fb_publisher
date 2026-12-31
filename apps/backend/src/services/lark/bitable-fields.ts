@@ -21,12 +21,70 @@ export function normalizeFieldName(name: string): string {
     .replace(/[^a-z0-9]+/g, "");
 }
 
+function optionNameMap(value: unknown): Map<string, string> | null {
+  const obj = asRecord(value);
+  const extra = obj ? asRecord(obj.value_extra) : null;
+  const options = extra && Array.isArray(extra.options) ? extra.options : null;
+  if (!options) {
+    return null;
+  }
+  const names = new Map<string, string>();
+  for (const item of options) {
+    const rec = asRecord(item);
+    if (rec && typeof rec.id === "string" && typeof rec.name === "string" && rec.name.trim()) {
+      names.set(rec.id, rec.name.trim());
+    }
+  }
+  return names.size > 0 ? names : null;
+}
+
+/** Unwrap Lark lookup / formula wrappers such as `{ type, value }` and `{ users }`. */
+export function unwrapBitableValue(value: unknown): unknown {
+  let current = value;
+  for (let depth = 0; depth < 6; depth++) {
+    const obj = asRecord(current);
+    if (!obj) {
+      return current;
+    }
+    if (Array.isArray(obj.users)) {
+      current = obj.users;
+      continue;
+    }
+    if ("value" in obj && (typeof obj.type === "string" || typeof obj.type === "number")) {
+      current = obj.value;
+      continue;
+    }
+    return current;
+  }
+  return current;
+}
+
 export function fieldText(value: unknown): string {
   if (value == null) {
     return "";
   }
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value).trim();
+  }
+  const names = optionNameMap(value);
+  const unwrapped = unwrapBitableValue(value);
+  if (names) {
+    const ids = Array.isArray(unwrapped) ? unwrapped : [unwrapped];
+    const resolved = ids
+      .map((item) => {
+        if (typeof item === "string") {
+          return names.get(item) ?? item;
+        }
+        return fieldText(item);
+      })
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (resolved.length > 0) {
+      return resolved.join(" ").trim();
+    }
+  }
+  if (unwrapped !== value) {
+    return fieldText(unwrapped);
   }
   if (Array.isArray(value)) {
     return value
@@ -45,6 +103,12 @@ export function fieldText(value: unknown): string {
   if (typeof obj.name === "string") {
     return obj.name.trim();
   }
+  if (typeof obj.en_name === "string") {
+    return obj.en_name.trim();
+  }
+  if (typeof obj.enName === "string") {
+    return obj.enName.trim();
+  }
   if (typeof obj.link === "string") {
     return obj.link.trim();
   }
@@ -61,11 +125,12 @@ export type BitablePerson = {
 };
 
 export function fieldPeople(value: unknown): BitablePerson[] {
-  if (!Array.isArray(value)) {
+  const unwrapped = unwrapBitableValue(value);
+  if (!Array.isArray(unwrapped)) {
     return [];
   }
   const people: BitablePerson[] = [];
-  for (const item of value) {
+  for (const item of unwrapped) {
     const obj = asRecord(item);
     if (!obj) {
       continue;
@@ -74,9 +139,14 @@ export function fieldPeople(value: unknown): BitablePerson[] {
       (typeof obj.id === "string" && obj.id) ||
       (typeof obj.open_id === "string" && obj.open_id) ||
       "";
+    const name =
+      (typeof obj.name === "string" && obj.name) ||
+      (typeof obj.en_name === "string" && obj.en_name) ||
+      (typeof obj.enName === "string" && obj.enName) ||
+      "";
     people.push({
       id,
-      name: typeof obj.name === "string" ? obj.name : "",
+      name,
       email: typeof obj.email === "string" ? obj.email : "",
     });
   }
@@ -84,11 +154,12 @@ export function fieldPeople(value: unknown): BitablePerson[] {
 }
 
 export function fieldAttachments(value: unknown): BitableAttachment[] {
-  if (!Array.isArray(value)) {
+  const unwrapped = unwrapBitableValue(value);
+  if (!Array.isArray(unwrapped)) {
     return [];
   }
   const out: BitableAttachment[] = [];
-  for (const item of value) {
+  for (const item of unwrapped) {
     const obj = asRecord(item);
     if (!obj) {
       continue;

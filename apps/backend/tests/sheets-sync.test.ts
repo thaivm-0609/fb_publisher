@@ -108,6 +108,37 @@ describe("Lark Sheets connect and sync", () => {
     const sync = await app.inject({ method: "POST", url: "/api/sheets/sync", payload: {} });
     expect(sync.json().status).toBe("failed");
     expect(sync.json().rowErrors.length).toBeGreaterThanOrEqual(2);
+    expect(sync.json().errorMessage).toMatch(/Duplicate post_key 'DUP'/);
+    expect(sync.json().errorMessage).toMatch(/Row /);
+
+    const logs = await app.inject({ method: "GET", url: "/api/logs" });
+    expect(logs.statusCode).toBe(200);
+    expect(logs.json()[0]?.kind).toBe("sync");
+    expect(logs.json()[0]?.details.join("\n")).toMatch(/Duplicate post_key 'DUP'/);
+
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const todayLogs = await app.inject({ method: "GET", url: `/api/logs?date=${today}` });
+    expect(todayLogs.statusCode).toBe(200);
+    expect(todayLogs.json().length).toBeGreaterThan(0);
+    expect(todayLogs.json()[0]?.details.join("\n")).toMatch(/Duplicate post_key 'DUP'/);
+
+    const emptyDay = await app.inject({ method: "GET", url: "/api/logs?date=2000-01-01" });
+    expect(emptyDay.statusCode).toBe(200);
+    expect(emptyDay.json()).toEqual([]);
+
+    const badDate = await app.inject({ method: "GET", url: "/api/logs?date=31-12-2026" });
+    expect(badDate.statusCode).toBe(400);
+
+    const dash = await app.inject({ method: "GET", url: "/api/dashboard" });
+    expect(dash.statusCode).toBe(200);
+    expect(dash.json().counts.failed).toBe(0);
+    expect(dash.json().counts.syncInvalid).toBeGreaterThanOrEqual(2);
+    expect(dash.json().lastSync.status).toBe("failed");
 
     const stored = await db.select().from(posts);
     expect(stored).toHaveLength(0);

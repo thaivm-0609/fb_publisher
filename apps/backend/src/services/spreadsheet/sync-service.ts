@@ -26,6 +26,14 @@ function facebookPostLink(facebookPostId: string): string {
   return `https://www.facebook.com/${facebookPostId}`;
 }
 
+function formatRowErrors(rowErrors: RowParseError[]): string {
+  const details = rowErrors.map((err) => {
+    const field = err.field ? ` (${err.field})` : "";
+    return `Row ${err.row}${field}: ${err.message}`;
+  });
+  return `${rowErrors.length} row(s) failed validation.\n${details.join("\n")}`;
+}
+
 export class SyncService {
   constructor(
     private readonly db: AppDatabase,
@@ -45,8 +53,12 @@ export class SyncService {
     if (this.plannerContext?.listAccessiblePageNames) {
       try {
         accessiblePageNames = await this.plannerContext.listAccessiblePageNames();
-      } catch {
-        accessiblePageNames = [];
+      } catch (err) {
+        if (err instanceof AppError && err.code === "META_NOT_CONNECTED") {
+          accessiblePageNames = undefined;
+        } else {
+          throw err;
+        }
       }
     }
     return { timezone, larkAccount, accessiblePageNames };
@@ -236,10 +248,7 @@ export class SyncService {
       const finishedAt = utcNow();
       const status =
         rowErrors.length === 0 ? "success" : processedRows === 0 ? "failed" : "partial";
-      const errorMessage =
-        rowErrors.length === 0
-          ? null
-          : `${rowErrors.length} row(s) failed validation. See rowErrors.`;
+      const errorMessage = rowErrors.length === 0 ? null : formatRowErrors(rowErrors);
 
       await this.db
         .update(syncRuns)
@@ -272,7 +281,7 @@ export class SyncService {
       };
     } catch (err) {
       const finishedAt = utcNow();
-      const message = err instanceof AppError ? err.message : "Sync failed.";
+      const message = err instanceof Error ? err.message : "Sync failed.";
       await this.db
         .update(syncRuns)
         .set({

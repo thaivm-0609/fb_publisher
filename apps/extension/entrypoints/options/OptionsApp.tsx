@@ -17,6 +17,43 @@ import {
 
 type Tab = "dashboard" | "sheet" | "facebook" | "posts" | "settings" | "logs";
 
+function formatUserTime(value: string | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+function logDetailLines(details: string[]): string[] {
+  return details
+    .flatMap((detail) => detail.split(/\r?\n/))
+    .flatMap((line) => line.split(/(?=\sRow \d+ \(page\):)/))
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function todayLocalDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export function OptionsApp() {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [state, setState] = useState<ConnectionState>("disconnected");
@@ -160,14 +197,19 @@ function DashboardPanel({ dash }: { dash: DashboardResponse }) {
           Đã đăng <b>{dash.counts.published}</b>
         </div>
         <div className="stat">
-          Lỗi <b>{dash.counts.failed}</b>
+          Lỗi <b>{dash.counts.failed + dash.counts.syncInvalid}</b>
         </div>
         <div className="stat">
           Unknown / review <b>{dash.counts.unknown + dash.counts.needsReview}</b>
         </div>
       </div>
       <p className="muted">
-        Sync gần nhất: {dash.lastSyncedAt ?? "—"} · Publish gần nhất: {dash.lastPublishedAt ?? "—"}
+        Sync gần nhất: {formatUserTime(dash.lastSyncedAt)}
+        {dash.lastSync
+          ? ` · ${dash.lastSync.status} · xử lý ${dash.lastSync.processedRows ?? 0}/${dash.lastSync.totalRows ?? 0} hàng · ${dash.lastSync.invalidRows} lỗi`
+          : ""}
+        {" · "}
+        Publish gần nhất: {formatUserTime(dash.lastPublishedAt)}
       </p>
       <h2>5 bài sắp tới</h2>
       {dash.upcoming.length === 0 ? (
@@ -246,12 +288,23 @@ function SheetPanel({
     setBusy(true);
     onError(null);
     try {
-      const res = await api<{ status: string; processedRows: number; invalidRows: number }>(
-        "/api/sheets/sync",
-        { method: "POST", body: "{}" },
-      );
+      const res = await api<{
+        status: string;
+        processedRows: number;
+        invalidRows: number;
+        errorMessage: string | null;
+        rowErrors: Array<{ row: number; field?: string; message: string }>;
+      }>("/api/sheets/sync", { method: "POST", body: "{}" });
+      const details =
+        res.rowErrors.length > 0
+          ? `\n${res.rowErrors
+              .map((err) => `Hàng ${err.row}${err.field ? ` (${err.field})` : ""}: ${err.message}`)
+              .join("\n")}`
+          : res.errorMessage
+            ? `\n${res.errorMessage}`
+            : "";
       setResult(
-        `Sync ${res.status}. Xử lý ${res.processedRows} hàng, lỗi ${res.invalidRows}.`,
+        `Sync ${res.status}. Xử lý ${res.processedRows} hàng, lỗi ${res.invalidRows}.${details}`,
       );
       onDone();
     } catch (err) {
@@ -309,7 +362,7 @@ function SheetPanel({
           Đồng bộ ngay
         </button>
       </div>
-      {result && <p className="muted">{result}</p>}
+      {result && <p className="muted preview">{result}</p>}
     </div>
   );
 }
@@ -607,23 +660,83 @@ function SettingsPanel({ onError }: { onError: (s: string | null) => void }) {
 }
 
 function LogsPanel() {
+  const [date, setDate] = useState(todayLocalDate);
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
-    void api<LogEntry[]>("/api/logs").then(setLogs);
-  }, []);
-  if (logs.length === 0) {
-    return <div className="card muted">Chưa có nhật ký.</div>;
-  }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    void api<LogEntry[]>(`/api/logs?date=${encodeURIComponent(date)}`)
+      .then((rows) => {
+        if (!cancelled) {
+          setLogs(rows);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLogs([]);
+          setError(err instanceof Error ? err.message : "Không tải được nhật ký.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
+
   return (
     <div className="card">
       <h2>Nhật ký</h2>
-      <ul>
-        {logs.map((l, i) => (
-          <li key={`${l.at}-${i}`}>
-            <span className="muted">{l.at}</span> [{l.kind}/{l.status}] {l.message}
-          </li>
-        ))}
-      </ul>
+      <div className="log-filter">
+        <label htmlFor="log-date">Ngày</label>
+        <input
+          id="log-date"
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value || todayLocalDate())}
+        />
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {loading && <p className="muted">Đang tải…</p>}
+      {!loading && logs.length === 0 && <p className="muted">Không có nhật ký ngày này.</p>}
+      {!loading && logs.length > 0 && (
+        <div className="log-list">
+          {logs.map((entry) => {
+            const lines = logDetailLines(entry.details);
+            return (
+              <details key={entry.id} className="log-item">
+                <summary>
+                  <span className="muted">{formatUserTime(entry.at)}</span>{" "}
+                  <span
+                    className={`badge ${
+                      entry.status === "success" ? "ok" : entry.status === "partial" ? "warn" : "err"
+                    }`}
+                  >
+                    {entry.status}
+                  </span>{" "}
+                  {entry.message}
+                </summary>
+                {lines.length === 0 ? (
+                  <p className="muted">Không có chi tiết thêm.</p>
+                ) : (
+                  <ul className="log-details">
+                    {lines.map((line, i) => (
+                      <li key={`${entry.id}-${i}`}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

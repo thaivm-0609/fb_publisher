@@ -72,6 +72,25 @@ export function pageOwnerMatches(
   return text === name || text === email || text === openId;
 }
 
+function pageOwnerRejectMessage(
+  value: unknown,
+  account: LarkAccountIdentity | null | undefined,
+): string {
+  if (!account) {
+    return "Linked Lark account could not be loaded, so Page Owner could not be checked.";
+  }
+  const accountLabel =
+    account.name?.trim() || account.email?.trim() || account.openId?.trim() || "unknown";
+  const owners = fieldPeople(value)
+    .map((person) => person.name.trim() || person.email.trim() || person.id.trim())
+    .filter(Boolean);
+  const ownerText = owners.join(", ") || fieldText(value).trim();
+  if (!ownerText) {
+    return `Page Owner is missing or could not be read for the linked Lark account '${accountLabel}'.`;
+  }
+  return `Page Owner '${ownerText}' does not match the linked Lark account '${accountLabel}'.`;
+}
+
 export function normalizeMediaLink(raw: string): string {
   const trimmed = raw.trim();
   let url: URL;
@@ -143,9 +162,11 @@ export function mapContentMasterRecords(input: {
 
     let reject = "";
     if (input.larkAccount !== undefined && !pageOwnerMatches(ownerValue, input.larkAccount)) {
-      reject = "Page Owner does not match the linked Lark account.";
+      reject = pageOwnerRejectMessage(ownerValue, input.larkAccount);
     } else if (!pageName) {
       reject = "Page Name is required.";
+    } else if (allowedPages && allowedPages.size === 0) {
+      reject = `Facebook returned no accessible Pages, so Page '${pageName}' cannot be imported. Reconnect Facebook and grant Page access.`;
     } else if (allowedPages && !allowedPages.has(normalizeFieldName(pageName))) {
       reject = `Page '${pageName}' is not in the connected Facebook account's accessible Pages.`;
     }

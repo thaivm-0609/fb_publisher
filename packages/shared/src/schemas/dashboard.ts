@@ -14,15 +14,28 @@ export const dashboardResponseSchema = z.object({
     failed: z.number(),
     unknown: z.number(),
     needsReview: z.number(),
+    syncInvalid: z.number(),
   }),
+  lastSync: z
+    .object({
+      status: z.string(),
+      totalRows: z.number().nullable(),
+      processedRows: z.number().nullable(),
+      invalidRows: z.number(),
+      errorMessage: z.string().nullable(),
+      finishedAt: z.string().nullable(),
+    })
+    .nullable(),
   upcoming: z.array(postRecordSchema),
 });
 
 export const logEntrySchema = z.object({
+  id: z.string(),
   at: z.string(),
   kind: z.enum(["sync", "publish"]),
   message: z.string(),
   status: z.string(),
+  details: z.array(z.string()),
 });
 
 export const settingsSchema = z.object({

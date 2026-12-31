@@ -2,9 +2,10 @@ import { desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { dashboardResponseSchema, postRecordSchema } from "@facebook-publisher/shared";
 import type { AppDatabase } from "../database/client.js";
-import { posts, publishAttempts, sheets } from "../database/schema/index.js";
+import { posts, publishAttempts, sheets, syncRuns } from "../database/schema/index.js";
 import type { LarkOAuthService } from "../services/lark/oauth.js";
 import type { MetaAuthService } from "../services/meta/oauth.js";
+import { syncInvalidRows } from "../services/spreadsheet/sync-errors.js";
 
 export async function registerDashboardRoutes(
   app: FastifyInstance,
@@ -19,6 +20,10 @@ export async function registerDashboardRoutes(
     const meta = await deps.metaAuth.getStatus();
     const page = await deps.metaAuth.getSelectedPage();
     const allPosts = await deps.db.select().from(posts);
+    const latestSync = (
+      await deps.db.select().from(syncRuns).orderBy(desc(syncRuns.id)).limit(1)
+    )[0];
+    const invalidRows = latestSync ? syncInvalidRows(latestSync) : 0;
     const counts = {
       pending: allPosts.filter((p) => p.status === "pending").length,
       scheduledOnFacebook: allPosts.filter((p) => p.status === "scheduled_on_facebook").length,
@@ -26,6 +31,7 @@ export async function registerDashboardRoutes(
       failed: allPosts.filter((p) => p.status === "failed").length,
       unknown: allPosts.filter((p) => p.status === "unknown").length,
       needsReview: allPosts.filter((p) => p.status === "needs_review").length,
+      syncInvalid: invalidRows,
     };
     const upcoming = allPosts
       .filter((p) => p.status === "pending")
@@ -33,7 +39,7 @@ export async function registerDashboardRoutes(
       .slice(0, 5);
 
     const sheetRows = await deps.db.select().from(sheets).where(eq(sheets.isActive, true));
-    const lastSyncedAt = sheetRows[0]?.lastSyncedAt ?? null;
+    const lastSyncedAt = sheetRows[0]?.lastSyncedAt ?? latestSync?.finishedAt ?? null;
     const lastPublish = await deps.db
       .select()
       .from(publishAttempts)
@@ -49,6 +55,16 @@ export async function registerDashboardRoutes(
         lastSyncedAt,
         lastPublishedAt,
         counts,
+        lastSync: latestSync
+          ? {
+              status: latestSync.status,
+              totalRows: latestSync.totalRows,
+              processedRows: latestSync.processedRows,
+              invalidRows,
+              errorMessage: latestSync.errorMessage,
+              finishedAt: latestSync.finishedAt,
+            }
+          : null,
         upcoming: upcoming.map((p) => postRecordSchema.parse(p)),
       }),
     );

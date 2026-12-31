@@ -36,15 +36,26 @@ export type DashboardResponse = {
     failed: number;
     unknown: number;
     needsReview: number;
+    syncInvalid: number;
   };
+  lastSync: {
+    status: string;
+    totalRows: number | null;
+    processedRows: number | null;
+    invalidRows: number;
+    errorMessage: string | null;
+    finishedAt: string | null;
+  } | null;
   upcoming: PostRecord[];
 };
 
 export type LogEntry = {
+  id: string;
   at: string;
   kind: "sync" | "publish";
   message: string;
   status: string;
+  details: string[];
 };
 
 export type Settings = {

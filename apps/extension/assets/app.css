@@ -51,6 +51,25 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; vertical-align: top; }
 .preview { max-width: 280px; white-space: pre-wrap; }
+.card .preview { max-width: none; white-space: pre-wrap; }
+p.preview { max-width: none; display: block; }
 .thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
 .error-banner { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
 .popup { width: 320px; padding: 14px; }
+.log-filter { max-width: 220px; margin-bottom: 12px; }
+.log-list { display: flex; flex-direction: column; gap: 6px; }
+.log-item {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #f9fafb;
+}
+.log-item summary { cursor: pointer; }
+.log-item ul { margin: 8px 0 0 18px; padding: 0; }
+.log-item p { margin: 8px 0 0; }
+.log-details { display: block; }
+.log-details li {
+  display: block;
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}

@@ -5,7 +5,13 @@ type Dash = {
   larkConnected: boolean;
   metaConnected: boolean;
   pageName: string | null;
-  counts: { pending: number; published: number; failed: number; unknown: number };
+  counts: {
+    pending: number;
+    published: number;
+    failed: number;
+    unknown: number;
+    syncInvalid?: number;
+  };
 };
 
 export function Popup() {
@@ -43,7 +49,8 @@ export function Popup() {
           Lark: {dash.larkConnected ? "OK" : "chưa đăng nhập"} · Facebook:{" "}
           {dash.metaConnected ? dash.pageName ?? "OK" : "chưa đăng nhập"}
           <br />
-          Pending {dash.counts.pending} · Đã đăng {dash.counts.published} · Lỗi {dash.counts.failed}
+          Pending {dash.counts.pending} · Đã đăng {dash.counts.published} · Lỗi{" "}
+          {dash.counts.failed + (dash.counts.syncInvalid ?? 0)}
           {!dash.larkConnected || !dash.metaConnected ? (
             <>
               <br />

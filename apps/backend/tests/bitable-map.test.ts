@@ -183,4 +183,58 @@ describe("Content Master mapping", () => {
     expect(videoLink).not.toBe("empty");
     expect(() => parseDataRow(grid[3] ?? [], 4, "Asia/Ho_Chi_Minh")).toThrow(/accessible Pages/);
   });
+
+  it("reads lookup Page Owner and Page Name values from Lark formula wrappers", () => {
+    const grid = mapContentMasterRecords({
+      tableId: "tblgOB0mALvuh6Bp",
+      timezone: "Asia/Ho_Chi_Minh",
+      larkAccount: { openId: "ou_owner", name: "Vũ Khánh Linh" },
+      accessiblePageNames: ["Mickey Magic"],
+      records: [
+        {
+          recordId: "recLookup",
+          fields: {
+            Text: "Lookup row",
+            Status: "Done content",
+            "Page Name": {
+              type: "single_option",
+              value: ["opthaJYW2Z"],
+              value_extra: { options: [{ id: "opthaJYW2Z", name: "Mickey Magic" }] },
+            },
+            "Page Owner": {
+              type: "person",
+              value: {
+                users: [{ id: "ou_owner", name: "Vũ Khánh Linh", email: "owner@example.com" }],
+              },
+            },
+            "Publish Date": "03/03/2026",
+            "Publish Time": "6:30pm",
+          },
+        },
+        {
+          recordId: "recOtherOwner",
+          fields: {
+            Text: "Other owner",
+            Status: "Done content",
+            "Page Name": {
+              type: "single_option",
+              value: ["optOther"],
+              value_extra: { options: [{ id: "optOther", name: "Woof Society" }] },
+            },
+            "Page Owner": {
+              users: [{ id: "ou_other", name: "Hồng Nhung", enName: "Hồng Nhung" }],
+            },
+            "Publish Date": "03/03/2026",
+            "Publish Time": "6:30pm",
+          },
+        },
+      ],
+    });
+
+    expect(grid[1]?.[1]).toBe("Mickey Magic");
+    expect(grid[1]?.[11]).toBe("");
+    expect(grid[2]?.[1]).toBe("Woof Society");
+    expect(grid[2]?.[11]).toMatch(/Hồng Nhung/);
+    expect(grid[2]?.[11]).toMatch(/Vũ Khánh Linh/);
+  });
 });
